@@ -7,9 +7,10 @@
     const nativeFetch = window.fetch.bind(window);
     const endpoint = 'https://qingli-sillytavern.invalid/v1';
     const configKey = 'qingli-st-connection';
-    let mode = 'host';
+    let mode = 'independent';
     let independent = null;
     let connected = false;
+    const activeFetches=new Set();
     const projectTools=import('./tavern-projects.js');
     function post(data) { parent.postMessage({ channel: CHANNEL, token, ...data }, location.origin); }
     function request(method, payload, signal) {
@@ -34,15 +35,14 @@
     function apiSettings(settings) {
         return { apiBase: settings.apiBase || '', apiKey: settings.apiKey || '', model: settings.model || '', models: settings.models || [] };
     }
-    function applyMode(next) {
+    function applyMode() {
         const settings = window.state?.settings;
         if (!settings) throw new Error('工坊尚未加载完成');
-        if (next === 'host') {
-            if (!settings.apiBase?.startsWith(endpoint)) independent = apiSettings(settings);
-            Object.assign(settings, { apiBase: endpoint, apiKey: 'sillytavern-connection', model: '酒馆当前模型', models: ['酒馆当前模型'] });
-        } else if (independent) Object.assign(settings, independent);
-        mode = next;
+        if (independent) Object.assign(settings, independent);
+        else if(settings.apiBase?.startsWith(endpoint))Object.assign(settings,{apiBase:'',apiKey:'',model:'',models:[]});
+        mode = 'independent';
         localStorage.setItem(configKey, JSON.stringify({ mode, independent }));
+        window.saveState?.();
         window.updateHome?.();
         window.qingliStBridge = { mode, connected, request };
         return { mode };
@@ -51,30 +51,35 @@
         const url = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
         if (!url.startsWith(endpoint + '/')) {
             if (connected && mode === 'independent' && /\/chat\/completions(?:\?.*)?$/.test(url) && options.body) {
-                const body = JSON.parse(options.body);
-                if (Array.isArray(body.messages)) {
-                    const messages = await request('prepare', { messages: body.messages }, options.signal || input?.signal);
-                    return nativeFetch(input, { ...options, body: JSON.stringify({ ...body, messages }) });
-                }
+                const body=JSON.parse(options.body),controller=new AbortController(),signal=options.signal||input?.signal;
+                const abort=()=>controller.abort();if(signal?.aborted)controller.abort();else signal?.addEventListener('abort',abort,{once:true});activeFetches.add(controller);
+                const finish=()=>{activeFetches.delete(controller);signal?.removeEventListener('abort',abort)};
+                try{
+                    const messages=Array.isArray(body.messages)?await request('prepare',{messages:body.messages},controller.signal):body.messages;
+                    const response=await nativeFetch(input,{...options,signal:controller.signal,body:JSON.stringify({...body,messages})});
+                    for(const name of ['text','json','arrayBuffer','blob']){const read=response[name].bind(response);response[name]=async(...args)=>{try{return await read(...args)}finally{finish()}}}
+                    return response;
+                }catch(error){finish();throw error}
             }
             return nativeFetch(input, options);
         }
-        if (!connected) throw new Error('工坊尚未连接酒馆，请重新打开扩展');
-        if (url.endsWith('/models')) return Response.json({ data: [{ id: '酒馆当前模型' }] });
-        if (!url.endsWith('/chat/completions')) throw new Error('不支持的酒馆文本请求');
-        const body = JSON.parse(options.body || '{}');
-        const content = await request('generate', { messages: body.messages || [] }, options.signal || input?.signal);
-        return Response.json({ choices: [{ message: { role: 'assistant', content } }] });
+        throw new Error('请在设置中填写自定义 API 地址、Key 和模型');
     };
     const record = item => ({ id: item.id, title: item.title || item.name || '未命名资料', type: item.type || 'integrated' });
     const methods = {
         initialize(payload) {
             connected = true;
             try { const saved = JSON.parse(localStorage.getItem(configKey) || 'null'); if (saved) independent = saved.independent; } catch {}
-            if (payload.independent?.apiBase) independent = apiSettings(payload.independent);
-            return applyMode(payload.mode === 'independent' ? 'independent' : 'host');
+            const current=apiSettings(window.state.settings);
+            if(current.apiBase&&!current.apiBase.startsWith(endpoint)&&current.apiKey&&current.model)independent=current;
+            else if(payload.independent?.apiBase&&payload.independent?.apiKey)independent=apiSettings(payload.independent);
+            else if(!independent&&current.apiBase&&!current.apiBase.startsWith(endpoint))independent=current;
+            if(independent?.apiBase?.startsWith(endpoint))independent=null;
+            return applyMode();
         },
-        mode: payload => applyMode(payload.mode === 'independent' ? 'independent' : 'host'),
+        mode: () => applyMode(),
+        connectionSettings(){return apiSettings(window.state.settings);},
+        cancelRequests(){for(const controller of activeFetches)controller.abort();activeFetches.clear();return {cancelled:true};},
         independent(payload) {
             independent = apiSettings(payload || {});
             localStorage.setItem(configKey, JSON.stringify({ mode, independent }));
@@ -128,7 +133,7 @@
         async export(payload) {
             const item = (window.state.library || []).find(entry => entry.id === payload.id);
             if (!item) throw new Error('未找到所选资料');
-            if (payload.kind === 'character') return (await projectTools).exportCharacter(item.id);
+            if (payload.kind === 'character') return (await projectTools).exportCharacter(item.id,{bookName:payload.bookName});
             return window.qingliTavern.buildBook([item], item.title);
         },
     };

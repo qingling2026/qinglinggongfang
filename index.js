@@ -112,7 +112,8 @@ function renderFloatingBall() {
 function settings() {
     const context = ctx();
     if (!context?.extensionSettings) throw new Error('酒馆扩展设置尚未加载');
-    const value = context.extensionSettings[MODULE] ||= { scope: crypto.randomUUID(), mode: 'host', independent: { apiBase: '', apiKey: '', model: '' } };
+    const value = context.extensionSettings[MODULE] ||= { scope: crypto.randomUUID(), mode: 'independent', independent: { apiBase: '', apiKey: '', model: '' } };
+    value.mode='independent';
     value.scope ||= crypto.randomUUID();
     value.independent ||= { apiBase: '', apiKey: '', model: '' };
     value.usePreset ??= true; value.useWorldbooks ??= true;
@@ -146,8 +147,8 @@ function headers(json = true) {
     return result;
 }
 async function worldModule() {
-    if (ctx().getWorldInfoNames) return ctx();
-    return import(new URL('../../../../scripts/world-info.js', base).href);
+    const module=await import(new URL('../../../../scripts/world-info.js',base).href),context=ctx();
+    return {...module,...(typeof context.getWorldInfoNames==='function'?{getWorldInfoNames:context.getWorldInfoNames.bind(context)}:{})};
 }
 async function worldNames() {
     const source = await worldModule();
@@ -227,19 +228,11 @@ async function exportAsset(kind) {
         const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
         await call('setCharacterCover',{id,dataUrl});
     }
-    const exported = await call('export', { id, kind });
-    const data=kind==='character'?exported.card:exported;
     if (kind === 'character') {
-        const form = new FormData();
-        form.append('avatar', new File([await(await fetch(exported.png)).blob()], 'qingli-character.png', { type: 'image/png' }));
-        form.append('file_type', 'png'); form.append('user_name', ctx().name1 || 'User');
-        const response = await fetch('/api/characters/import', { method: 'POST', headers: headers(false), body: form });
-        if (!response.ok) throw new Error('酒馆角色卡导入失败：' + response.status);
-        const result = await response.json();
-        if (result.error || result.file_name === undefined) throw new Error('酒馆未确认角色卡导入成功');
-        await ctx().getCharacters?.();
-        notify('已新建酒馆角色卡：' + (data.data?.name || result.file_name));
+        const result=await tavernService.createCharacter({libraryId:id});
+        notify('已新建酒馆角色卡：'+result.name+'；世界书已关联，开场白与正则已内嵌');
     } else {
+        const data=await call('export',{id,kind});
         const names = new Set((await worldNames()).map(name => name.toLocaleLowerCase()));
         const desired = String(data.name || '工坊世界书').replace(/[\\/:*?"<>|]/g, '_').slice(0,100);
         let name = desired, count = 1;
@@ -291,10 +284,10 @@ async function onMessage(event) {
             post({ kind: 'response', id: data.id, ok: true, value });
             return;
         }
-        if (!['generate', 'prepare'].includes(data.method)) throw new Error('不支持的酒馆操作');
+        if (data.method!=='prepare') throw new Error('文本生成请使用自定义模型');
         if (!Array.isArray(data.payload?.messages) || !data.payload.messages.length) throw new Error('生成提示词为空');
         const messages = data.payload.messages.map(message => ({ role: ['system','user','assistant'].includes(message.role) ? message.role : 'user', content: String(message.content || '') }));
-        const value = data.method === 'prepare' ? prepareMessages(messages, await readContext(), ctx()) : await queue.run(data.id, messages);
+        const value = prepareMessages(messages, await readContext(), ctx());
         post({ kind: 'response', id: data.id, ok: true, value });
     } catch (error) { post({ kind: 'response', id: data.id, ok: false, error: { name: error.name, message: error.message } }); }
 }
@@ -311,9 +304,9 @@ function buildDialog() {
     dialog = document.createElement('dialog');
     dialog.id = 'qingli-workshop-dialog';
     dialog.innerHTML = `<section class="qw-shell">
-      <header class="qw-header"><strong>清皊角色工坊</strong><select data-mode aria-label="文本模型连接"><option value="host">酒馆当前连接</option><option value="independent">工坊独立 API</option></select><button type="button" class="menu_button qw-assets-toggle" title="酒馆资料" aria-expanded="false"><i class="fa-solid fa-book"></i><span>酒馆资料</span></button><button type="button" class="menu_button" data-stop title="停止工坊生成" aria-label="停止工坊生成"><i class="fa-solid fa-stop"></i></button><button type="button" class="menu_button" data-close title="关闭工坊" aria-label="关闭工坊"><i class="fa-solid fa-xmark"></i></button></header>
+      <header class="qw-header"><strong>清皊角色工坊</strong><button type="button" class="menu_button qw-assets-toggle" title="酒馆资料与自定义模型" aria-expanded="false"><i class="fa-solid fa-book"></i><span>酒馆资料 / 模型</span></button><button type="button" class="menu_button" data-stop title="停止工坊生成" aria-label="停止工坊生成"><i class="fa-solid fa-stop"></i></button><button type="button" class="menu_button" data-close title="关闭工坊" aria-label="关闭工坊"><i class="fa-solid fa-xmark"></i></button></header>
       <section class="qw-assets" hidden>
-        <details class="qw-connection-settings"><summary>独立 API 设置</summary><div class="qw-connection-grid"><label>API 地址<input data-independent-base type="url" placeholder="https://api.openai.com/v1"></label><label>API Key<input data-independent-key type="password" placeholder="sk-..."></label><label>模型<input data-independent-model placeholder="模型名称"></label></div><div class="qw-buttons"><button type="button" class="menu_button" data-save-independent>保存独立 API</button><button type="button" class="menu_button" data-test-independent>测试独立 API</button></div><small>选择“工坊独立 API”后使用这里的连接；酒馆当前连接模式不会覆盖这些设置。</small></details>
+        <details class="qw-connection-settings"><summary>自定义模型设置</summary><div class="qw-connection-grid"><label>API 地址<input data-independent-base type="url" placeholder="https://api.openai.com/v1"></label><label>API Key<input data-independent-key type="password" placeholder="sk-..."></label><label>模型<input data-independent-model placeholder="模型名称"></label></div><div class="qw-buttons"><button type="button" class="menu_button" data-save-independent>保存自定义模型</button><button type="button" class="menu_button" data-test-independent>测试连接</button></div><small>工坊文本生成使用这里或工坊设置中心配置的自定义接口与模型。</small></details>
         <div class="qw-context-options"><label><input type="checkbox" data-use-worldbooks>读取已启用的全局世界书</label><button type="button" class="menu_button" data-preview-context>查看读取内容</button></div>
         <p data-context-summary class="qw-context-summary"></p>
         <details data-context-preview hidden><summary>预设与全局世界书正文</summary><pre></pre></details>
@@ -331,16 +324,14 @@ function buildDialog() {
     frame = dialog.querySelector('iframe');
     const url = new URL('app/index.html', base); url.searchParams.set('qingliScope', settings().scope); url.searchParams.set('bridgeToken', token);
     frame.src = url.href;
-    dialog.querySelector('[data-mode]').value = settings().mode;
     const independentFields = { apiBase: dialog.querySelector('[data-independent-base]'), apiKey: dialog.querySelector('[data-independent-key]'), model: dialog.querySelector('[data-independent-model]') };
     const paintIndependent = () => { const saved = settings().independent || {}; independentFields.apiBase.value = saved.apiBase || ''; independentFields.apiKey.value = saved.apiKey || ''; independentFields.model.value = saved.model || ''; };
     const saveIndependent = async () => { settings().independent = { apiBase: independentFields.apiBase.value.trim(), apiKey: independentFields.apiKey.value.trim(), model: independentFields.model.value.trim() }; storeSettings(); await call('independent', settings().independent); notify('独立 API 已保存'); };
     paintIndependent();
     dialog.querySelector('[data-save-independent]').onclick = event => action(saveIndependent, event.currentTarget);
     dialog.querySelector('[data-test-independent]').onclick = event => action(async () => { await saveIndependent(); await call('testIndependent'); notify('独立 API 连接测试成功'); }, event.currentTarget);
-    dialog.querySelector('[data-mode]').onchange = event => action(async () => { const mode = event.target.value; await call('mode', { mode }); settings().mode = mode; storeSettings(); notify(mode === 'host' ? '文本生成使用酒馆当前连接' : '文本生成使用工坊设置中的独立 API'); }, event.target);
     dialog.querySelector('[data-close]').onclick = close;
-    dialog.querySelector('[data-stop]').onclick = () => { queue.cancelAll(); notify('已停止工坊生成'); };
+    dialog.querySelector('[data-stop]').onclick = () => { queue.cancelAll();call('cancelRequests').catch(()=>{});notify('已停止工坊生成'); };
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     for (const [selector,key] of [['data-use-worldbooks','useWorldbooks']]) {
         const input = dialog.querySelector('[' + selector + ']'); input.checked = settings()[key];
@@ -351,7 +342,7 @@ function buildDialog() {
     dialog.querySelector('.qw-assets-toggle').onclick = event => {
         const panel = dialog.querySelector('.qw-assets'); panel.hidden = !panel.hidden;
         event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
-        if (!panel.hidden) action(async () => { paintIndependent(); await refreshAssets(); await readContext(); });
+        if (!panel.hidden) action(async () => { settings().independent=await call('connectionSettings');storeSettings();paintIndependent();await refreshAssets();await readContext(); });
     };
     document.body.appendChild(dialog);
 }
@@ -364,6 +355,7 @@ export function open(options = {}) {
     } catch (error) { notify(error.message, true); }
 }
 export function close() {
+    if(frame&&initialized)call('cancelRequests').catch(()=>{});
     queue.cancelAll(); dialog?.close();
     document.documentElement.classList.remove('qingli-workshop-open');
 }
@@ -392,7 +384,7 @@ export function onEnable() {
     const settingsContainer = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (settingsContainer && !document.getElementById('qingli-workshop-settings')) {
         const node = document.createElement('div'); node.id = 'qingli-workshop-settings'; node.className = 'extension_container';
-        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.1 · 工坊 8.9.2</small></div></div>';
+        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.2 · 工坊 8.9.3</small></div></div>';
         node.querySelector('button').onclick = open; settingsContainer.appendChild(node);
     }
     const menu = document.getElementById('extensionsMenu');

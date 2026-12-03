@@ -31,12 +31,19 @@ localStorage.setItem('host-keep','keep');localStorage.setItem('qingli_universe_m
 window.mockCalls=[];window.mockSaved=[];window.mockStops=0;window.mockBooks=['原世界书'];window.mockMemoryChat='memory-chat';
 window.mockGenerate=async prompt=>{window.mockCalls.push(prompt);return '来自酒馆连接的测试回复';};
 window.hostContext={extensionSettings:{qingli_workshop:{scope:window.__scope,mode:'host'}},saveSettingsDebounced(){},onlineStatus:'connected',isGenerating:false,name1:'用户',name2:'测试角色',chatId:'test-chat',chat:[{name:'角色',mes:'测试聊天',is_user:false}],characters:[{name:'角色甲',avatar:'test.png',data:{name:'角色甲',description:'一位图书馆管理员',first_mes:'你好',extensions:{sample:true}}}],getRequestHeaders:()=>({'Content-Type':'application/json','X-CSRF-Token':'test'}),generateRaw:options=>window.mockGenerate(options.prompt),stopGeneration(){window.mockStops++;window.resolveStopped?.('late stopped reply');},getCharacters:async()=>{},unshallowCharacter:async id=>{if(id!=='0')throw Error('wrong id');},getWorldInfoNames:()=>window.mockBooks,loadWorldInfo:async()=>({entries:{0:{uid:0,key:['星海'],content:'星海港口',comment:'港口',disable:false,extensions:{custom:true}}}}),updateWorldInfoList:async()=>{},eventTypes:{GENERATION_STARTED:'started',GENERATION_ENDED:'ended',GENERATION_STOPPED:'stopped'},eventSource:{on(name,callback){if(!listeners.has(name))listeners.set(name,new Set());listeners.get(name).add(callback);},removeListener(name,callback){listeners.get(name)?.delete(callback);}}};
+window.hostContext.extensionSettings.qingli_workshop.independent={apiBase:location.origin+'/mock/v1',apiKey:'independent-test',model:'custom-model'};
 window.SillyTavern={getContext:()=>window.hostContext};window.confirm=()=>true;
 window.hostContext.mainApi='openai';window.hostContext.getPresetManager=()=>({getSelectedPresetName:()=> '测试预设'});window.hostContext.chatCompletionSettings={prompts:[{identifier:'main',name:'创作原则',role:'system',content:'预设规则：尊重 {{user}} 的创作要求'},{identifier:'disabled',content:'不得读取的禁用预设'}],prompt_order:[{character_id:100001,order:[{identifier:'main',enabled:true},{identifier:'disabled',enabled:false}]}]};
 const nativeFetch=window.fetch;window.fetch=async(url,options)=>{if(url==='/api/worldinfo/edit'){window.mockSaved.push(JSON.parse(options.body));return Response.json({ok:true});}if(url==='/api/characters/import'){const file=options.body.get('avatar'),record={character:true,upload:{name:file.name,type:file.type,size:file.size}};if(file.type==='application/json')record.json=JSON.parse(await file.text());window.mockSaved.push(record);return Response.json({file_name:'new-character'});}if(url==='/api/characters/chats')return Response.json([{file_name:window.mockMemoryChat+'.jsonl',chat_items:2,last_mes:'now',chat_metadata:{}}]);if(url==='/api/chats/get')return Response.json([{chat_metadata:{baibai_book:{version:3,summaries:[{id:'bbs-root',text:'皊咪和User约好在雪山旧站汇合。',level:1,childIds:[]}]}}},{is_system:true,swipe_id:0,mes:'这条回复已被柏宝书摘要。',TavernDB_ACU_SummaryData:{mate:{type:'chatSheets'},character:{name:'记忆角色',content:[['名称'],['雪站守卫']] }},extra:{bbs_leaf:{id:'bbs-leaf',text:'User留下了雪山旧站的坐标。',delta:{},swipe:0}}}]);return nativeFetch(url,options);};
 window.hostContext.characters[0].data.character_book={name:'角色内嵌书',entries:[{id:7,keys:['学院'],comment:'学院背景',content:'学院建在山坡上。',enabled:true,extensions:{customDepth:8}},{id:9,keys:['禁用条目'],comment:'禁用原条目',content:'仅归档',enabled:false}]};
 window.hostContext.characters[0].data.extensions.regex_scripts=[{id:'regex-original',scriptName:'原始显示',findRegex:'/x/g',replaceString:'<b>$1</b>',placement:[2],disabled:true,unknown:{preserve:7}}];
 window.mockChatReads=0;const importFetch=window.fetch;window.fetch=(url,options)=>{if(['/api/chats/get','/api/characters/chats'].includes(url))window.mockChatReads++;return importFetch(url,options);};
+window.mockStoredBooks={};const exportFetch=window.fetch;window.fetch=async(url,options)=>{
+ if(url==='/api/worldinfo/edit'){const row=JSON.parse(options.body);window.mockStoredBooks[row.name]=row.data;window.mockSaved.push(row);if(!window.mockBooks.includes(row.name))window.mockBooks.push(row.name);return Response.json({ok:true});}
+ if(url==='/api/worldinfo/get')return Response.json(window.mockStoredBooks[JSON.parse(options.body).name]);
+ if(url==='/api/characters/import'){const file=options.body.get('avatar'),bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer);let card;for(let at=8;at+12<=bytes.length;){const n=view.getUint32(at),kind=new TextDecoder().decode(bytes.subarray(at+4,at+8)),payload=bytes.subarray(at+8,at+8+n),zero=payload.indexOf(0);if(kind==='tEXt'&&new TextDecoder().decode(payload.subarray(0,zero))==='ccv3')card=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(new TextDecoder().decode(payload.subarray(zero+1))),c=>c.charCodeAt(0))));at+=n+12;}window.mockSaved.push({character:true,json:card,upload:{name:file.name,type:file.type,size:file.size}});return Response.json({file_name:'new-character'});}
+ return exportFetch(url,options);
+};
 </script><script type="module" src="/scripts/extensions/third-party/qingli-workshop/index.js"></script>`;
 const prefix='/scripts/extensions/third-party/qingli-workshop/';
 const distribution=root;
@@ -44,8 +51,8 @@ const independentCalls=[];
 const server=http.createServer((request,response)=>{
     const pathname=decodeURIComponent(new URL(request.url,'http://localhost').pathname);
     if(pathname==='/'){response.setHeader('Content-Type','text/html; charset=utf-8');response.end(hostHtml);return;}
-    if(pathname==='/scripts/world-info.js'){response.setHeader('Content-Type','text/javascript');response.end("export const selected_world_info=['原世界书'];export const loadWorldInfo=name=>window.hostContext.loadWorldInfo(name);");return;}
-    if(pathname==='/mock/v1/chat/completions'){let body='';request.on('data',data=>body+=data);request.on('end',()=>{independentCalls.push(JSON.parse(body));response.setHeader('Content-Type','application/json');response.end(JSON.stringify({choices:[{message:{content:'independent reply'}}]}));});return;}
+    if(pathname==='/scripts/world-info.js'){response.setHeader('Content-Type','text/javascript');response.end("export const selected_world_info=['原世界书'];export const loadWorldInfo=name=>window.hostContext.loadWorldInfo(name);export const updateWorldInfoList=async()=>{};export const convertCharacterBook=book=>({originalData:book,entries:Object.fromEntries(book.entries.map(e=>[e.id,{uid:e.id,key:e.keys,comment:e.comment,content:e.content,disable:!e.enabled,position:e.extensions.position,depth:e.extensions.depth,extensions:e.extensions}]))});");return;}
+    if(pathname==='/mock/v1/chat/completions'){let body='';request.on('data',data=>body+=data);request.on('end',()=>{const data=JSON.parse(body);independentCalls.push(data);const prompt=data.messages.map(m=>m.content).join('\n');if(prompt.includes('取消测试'))return;const content=prompt.includes('本次固定七步')?JSON.stringify(prompt.includes('卡面字段')||prompt.includes('检查下面角色卡字段')?{fields:{name:'星海守卫项目',description:'港口守卫的故事',first_mes:'守卫向{{user}}抬手示意。'}}:{entries:[{comment:'星海安排',keys:['星海'],content:'星海港口守卫维护秩序。'}]}):'independent reply';response.setHeader('Content-Type','application/json');response.end(JSON.stringify({choices:[{message:{content}}]}));});return;}
     if(!pathname.startsWith(prefix)){response.writeHead(404).end();return;}
     const target=path.resolve(distribution,pathname.slice(prefix.length));
     if(!target.startsWith(distribution+path.sep)){response.writeHead(403).end();return;}
@@ -64,7 +71,7 @@ try{
     socket.addEventListener('message',event=>{const data=JSON.parse(event.data),job=pending.get(data.id);if(!job)return;clearTimeout(job.timer);pending.delete(data.id);data.error?job.reject(Error(data.error.message)):job.resolve(data.result);});
     const send=(method,params={})=>new Promise((resolve,reject)=>{const serial=++id,timer=setTimeout(()=>{pending.delete(serial);reject(Error('CDP timeout: '+method));},25000);pending.set(serial,{resolve,reject,timer});socket.send(JSON.stringify({id:serial,method,params}));});
     const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
-    const waitFor=async expression=>{for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(100);}throw Error('Condition timeout: '+expression);};
+    const waitFor=async expression=>{for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(100);}throw Error('Condition timeout: '+expression+'; status: '+await evaluate(`document.querySelector('[data-status]')?.textContent`));};
     await send('Page.enable');await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     const url='http://127.0.0.1:'+server.address().port+'/';await send('Page.navigate',{url});
@@ -97,19 +104,19 @@ try{
     await waitFor(`!document.getElementById('qingli-workshop-floating-ball')`);
     await evaluate('qingliWorkshopExtension.open()');
     const state=await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;return {hostKeep:localStorage.getItem('host-keep'),hostOriginal:localStorage.getItem('qingli_universe_mobile_v8_full_original_tags'),mode:w.qingliStBridge.mode,base:w.state.settings.apiBase,scope:w.__qingliExtensionScope,libraryCount:w.state.library.length};})()`);
-    assert.equal(state.hostOriginal,'HOST ORIGINAL');assert.equal(state.hostKeep,'keep');assert.equal(state.mode,'host');assert(state.base.includes('qingli-sillytavern.invalid'));
+    assert.equal(state.hostOriginal,'HOST ORIGINAL');assert.equal(state.hostKeep,'keep');assert.equal(state.mode,'independent');assert(state.base.endsWith('/mock/v1'));assert(await evaluate(`!document.querySelector('[data-mode]')`),'host model selector removed');
     const reply=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;return w.qingliV86.robustCallApi('工坊模型测试',{singleRequest:true});})()`);
-    assert.equal(reply,'来自酒馆连接的测试回复');assert.equal(await evaluate('window.mockCalls.length'),1);
+    assert.equal(reply,'independent reply');assert.equal(await evaluate('window.mockCalls.length'),0);assert.equal(independentCalls.at(-1).model,'custom-model');
     await evaluate(`listeners.get('started').forEach(listener=>listener())`);
-    assert.equal(await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;return w.qingliV86.robustCallApi('恢复空闲酒馆连接',{singleRequest:true});})()`),'来自酒馆连接的测试回复');
+    assert.equal(await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;return w.qingliV86.robustCallApi('自定义模型不依赖酒馆生成状态',{singleRequest:true});})()`),'independent reply');
     await evaluate(`listeners.get('ended').forEach(listener=>listener())`);
-    const sent=await evaluate('JSON.stringify(window.mockCalls[0])');assert(sent.includes('预设规则：尊重 用户'));assert(sent.includes('星海港口'));assert(!sent.includes('不得读取的禁用预设'));
+    const sent=JSON.stringify(independentCalls[0]);assert(sent.includes('预设规则：尊重 用户'));assert(sent.includes('星海港口'));assert(!sent.includes('不得读取的禁用预设'));
     await evaluate(`window.hostContext.chatCompletionSettings.prompts[0].content='动态更新的预设规则'`);
     await evaluate(`document.querySelector('iframe').contentWindow.qingliV86.robustCallApi('更新测试',{singleRequest:true})`);
-    assert((await evaluate('JSON.stringify(window.mockCalls.at(-1))')).includes('动态更新的预设规则'));
+    assert(JSON.stringify(independentCalls.at(-1)).includes('动态更新的预设规则'));
     const plannerFallback=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow,old=window.mockGenerate;window.mockGenerate=async prompt=>{window.mockCalls.push(prompt);return '这不是 JSON';};try{w.qx2OpenChat('default');w.document.getElementById('assistantInput').value='你能不能读取酒馆的全局世界书？';await w.qx2Send();const log=w.state.assistantData.messages.default;return log.at(-1).text;}finally{window.mockGenerate=old;}})()`);
     assert(plannerFallback.includes('可以，本咪已经读取酒馆书目。'));assert(plannerFallback.includes('原世界书'));assert(!plannerFallback.includes('工具规划未返回有效 JSON'));
-    console.log('Full app loads; host model bridge and host storage isolation passed');
+    console.log('Custom model dispatch, preserved Tavern context and host storage isolation passed');
     const expectedOrder=['tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','novel','htmlgen'];
     assert.deepEqual(await evaluate(`(()=>{const d=document.querySelector('iframe').contentDocument;return [...d.querySelectorAll('#appGrid>.appCard')].filter(el=>!el.hidden&&el.style.display!=='none'&&el.dataset.app!=='storyhub'&&!/^(storyHubCard|storyHubCardV7)$/.test(el.id)).map(el=>el.dataset.app||el.getAttribute('onclick')?.match(/openApp\\(['"]([^'"]+)/)?.[1]).slice(0,13)})()`),expectedOrder,'plugin launcher order');
 
@@ -144,15 +151,12 @@ try{
     assert.equal(await evaluate('window.mockSaved[0].name'),'原世界书（工坊 1）');
     const coverBase64=fs.readFileSync(path.join(root,'app','icons','icon-192.png')).toString('base64');
     await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;document.querySelector('[data-library]').value=w.state.library.find(i=>i.type==='projectpack').id;const transfer=new DataTransfer();transfer.items.add(new File([Uint8Array.from(atob(${JSON.stringify(coverBase64)}),c=>c.charCodeAt(0))],'cover.png',{type:'image/png'}));document.querySelector('[data-character-cover]').files=transfer.files;document.querySelector('[data-export-character]').click();})()`);
-    await waitFor('window.mockSaved.length===2');assert(await evaluate('window.mockSaved[1].character'));
+    await waitFor('window.mockSaved.filter(row=>row.character).length===1');assert(await evaluate(`(()=>{const row=window.mockSaved.find(row=>row.character),c=row.json,b=window.mockStoredBooks[c.data.extensions.world];return b&&c.data.character_book.name===c.data.extensions.world&&c.data.first_mes==='你好'&&c.data.extensions.regex_scripts[0].unknown.preserve===7&&Object.values(b.entries).some(e=>e.disable)})()`),'imported PNG binds its saved worldbook, greeting and scoped regex');
     assert.equal(await evaluate('window.hostContext.characters.length'),1);
     console.log('Character/worldbook copies and explicit new host assets passed; originals preserved');
-    await evaluate(`(()=>{const select=document.querySelector('[data-mode]');select.value='independent';select.dispatchEvent(new Event('change'));})()`);
     await waitFor(`window.hostContext.extensionSettings.qingli_workshop.mode==='independent'`);
     assert.equal(await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;Object.assign(w.state.settings,{apiBase:location.origin+'/mock/v1',apiKey:'independent-test',model:'test'});return w.qingliV86.robustCallApi('独立接口测试',{singleRequest:true});})()`),'independent reply');
     assert(JSON.stringify(independentCalls.at(-1)).includes('星海港口'));assert(JSON.stringify(independentCalls.at(-1)).includes('动态更新的预设规则'));
-    await evaluate(`(()=>{const select=document.querySelector('[data-mode]');select.value='host';select.dispatchEvent(new Event('change'));})()`);
-    await waitFor(`window.hostContext.extensionSettings.qingli_workshop.mode==='host'`);
     console.log('Independent API also receives current preset and global worldbook context');
 
     for(const app of ['character','npc']){
@@ -164,8 +168,8 @@ try{
     }
     await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;w.openApp('character');})()`);
     const generated=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;await w.generateCurrent();return w.state.currentOutput;})()`);
-    assert(generated.includes('来自酒馆连接的测试回复'));
-    assert((await evaluate('JSON.stringify(window.mockCalls.at(-1))')).includes('星海港口'));
+    assert(generated.includes('independent reply'));
+    assert(JSON.stringify(independentCalls.at(-1)).includes('星海港口'));
     const savedId=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;await w.saveCurrentToLibrary();return w.state.library[0].id;})()`);
     await evaluate(`document.querySelector('[data-refresh]').click()`);await waitFor(`Array.from(document.querySelector('[data-library]').options).some(o=>o.value===${JSON.stringify(savedId)})`);
     const generatedPackageId=await evaluate(`(async()=>{
@@ -174,12 +178,12 @@ try{
     })()`);
     await evaluate(`document.querySelector('[data-refresh]').click()`);await waitFor(`Array.from(document.querySelector('[data-library]').options).some(o=>o.value===${JSON.stringify(generatedPackageId)})`);
     await evaluate(`document.querySelector('[data-library]').value=${JSON.stringify(generatedPackageId)};document.querySelector('[data-export-character]').click()`);
-    await waitFor('window.mockSaved.length===3');assert.equal(await evaluate('window.mockSaved[2].upload.type'),'image/png');
+    await waitFor('window.mockSaved.filter(row=>row.character).length===2');assert.equal(await evaluate('window.mockSaved.filter(row=>row.character).at(-1).upload.type'),'image/png');
     console.log('Worldbook-based character/NPC prefill and real character-generator model dispatch passed');
 
     await evaluate(`(()=>{window.mockGenerate=()=>new Promise(resolve=>window.resolveStopped=resolve);const w=document.querySelector('iframe').contentWindow;window.__cancelledReply=w.qingliV86.robustCallApi('取消测试',{singleRequest:true}).then(()=>false,e=>e.name==='AbortError');})()`);
-    await waitFor('!!window.resolveStopped');await evaluate(`document.querySelector('[data-stop]').click()`);
-    assert(await evaluate('window.__cancelledReply'));assert.equal(await evaluate('window.mockStops'),1);
+    for(let i=0;i<50&&!independentCalls.some(row=>row.messages.some(m=>m.content.includes('取消测试')));i++)await delay(50);await evaluate(`document.querySelector('[data-stop]').click()`);
+    assert(await evaluate('window.__cancelledReply'));assert.equal(await evaluate('window.mockStops'),0);
     await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;w.localStorage.setItem('persistent-test','saved');document.querySelector('[data-close]').click();})()`);
     assert.equal(await evaluate(`document.querySelector('dialog').open`),false);
     assert.equal(await evaluate(`document.documentElement.classList.contains('qingli-workshop-open')`),false);
@@ -197,6 +201,8 @@ try{
     await waitFor('!!window.qingliWorkshopExtension');await evaluate('qingliWorkshopExtension.open()');await waitFor(`document.querySelector('[data-status]').textContent==='工坊已就绪'`);
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.localStorage.getItem('persistent-test')`),'saved');
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.state.library.length`),expectedLibraryCount);
+    assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.state.settings.model`),'test','custom model configured inside workshop survives reload');
+    assert.equal(await evaluate(`window.mockCalls.length`),0,'never dispatches to Tavern current model');
     assert(await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;return w.qingliProjects.store().projects.some(p=>p.stSource?.avatar==='test.png'&&p.materialIds.filter(id=>w.state.library.some(i=>i.id===id&&i.groupedCardMaterial)).length===3)})()`),'three grouped card materials persist across reload');
     const previousScope=await evaluate(`window.hostContext.extensionSettings.qingli_workshop.scope`);
     await evaluate(`(async()=>{const module=await import('/scripts/extensions/third-party/qingli-workshop/index.js');module.onDisable();window.hostContext.extensionSettings.qingli_workshop={scope:crypto.randomUUID(),mode:'host'};module.onEnable();module.open();})()`);

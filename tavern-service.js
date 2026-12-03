@@ -135,6 +135,23 @@ export class TavernService {
         return {character:selected,chatId,...memory};
     }
     async save(items){return this.app('import',{items,refreshSource:true});}
+    async createCharacter(args){
+        let exported=await this.app('export',{id:args.libraryId,kind:'character'});
+        const embedded=exported.card?.data?.character_book;
+        if(!Array.isArray(embedded?.entries)||!embedded.entries.length)throw Error('角色卡缺少可挂载的内嵌世界书');
+        const names=new Set((await this.listBooks()).map(book=>book.name.toLowerCase()));
+        const desired=String(embedded.name||exported.card.data.name+'-世界书').replace(/[\\/:*?"<>|]/g,'_').slice(0,100);let name=desired,count=1;
+        while(names.has(name.toLowerCase()))name=desired+'（工坊 '+count+++'）';
+        if(name!==embedded.name)exported=await this.app('export',{id:args.libraryId,kind:'character',bookName:name});
+        const module=await this.worldModule();if(typeof module.convertCharacterBook!=='function')throw Error('当前酒馆不支持内嵌世界书转换，请升级酒馆');
+        const book=module.convertCharacterBook(structuredClone(exported.card.data.character_book));
+        await this.post('/api/worldinfo/edit',{name,data:book});
+        const stored=await this.post('/api/worldinfo/get',{name});
+        if(Object.keys(stored.entries||{}).length!==exported.card.data.character_book.entries.length||Object.values(book.entries).some(entry=>stored.entries?.[entry.uid]?.content!==entry.content))throw Error('内嵌世界书保存回读失败，未导入角色卡');
+        await module.updateWorldInfoList?.();
+        try{const receipt=await this.importCharacterCard(exported.card,exported.png);return {...receipt,worldbook:name,entries:embedded.entries.length,regexScripts:exported.card.data.extensions?.regex_scripts?.length||0};}
+        catch(error){throw Error(error.message+'；配套世界书《'+name+'》已保存，可保留后重试')}
+    }
     async importCharacterCard(data,png){
         const form=new FormData();
         const image=typeof png==='string'&&png.startsWith('data:')?await (await fetch(png)).blob():png;
@@ -170,7 +187,7 @@ export class TavernService {
             const item={id:'st-memory-'+encodeURIComponent(memory.character.avatar+'|'+memory.chatId),title:memory.character.name+' · '+memory.chatId+' · 记忆',type:'integrated',fullContent:memory.summaries.map(summary=>'【'+summary.source+'】\n'+summary.content).join('\n\n'),sourceApp:'SillyTavern',stSource:{kind:'memory',avatar:memory.character.avatar,chatId:memory.chatId}};
             await this.save([item]);return {libraryId:item.id,title:item.title,content:item.fullContent,status:'saved'};
         }
-        if(name==='tavern.character.create'){const exported=await this.app('export',{id:args.libraryId,kind:'character'});return this.importCharacterCard(exported.card,exported.png);}
+        if(name==='tavern.character.create')return this.createCharacter(args);
         if(name==='tavern.worldbook.append'){
             const names=await this.listBooks();if(!names.some(book=>book.name===args.name))throw new Error('目标世界书不存在：'+args.name);
             const original=JSON.parse((await this.readBook(args.name)).fullContent);

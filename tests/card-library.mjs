@@ -31,6 +31,28 @@ try{
     qingliOpenLibraryDocument(testBook);check(document.querySelectorAll('#bookEntries button').length===42,'book directory contains all entries');
     return {project:p.id,parts:items.length,entries:42};
   })()`);console.log('Grouped import:',setup);
+  const packageExport=await evaluate(`(async()=>{
+    const check=(v,s)=>{if(!v)throw Error(s)},sources=[
+      {id:'export-world',type:'worldbook',title:'世界观',fullContent:'# 世界观\\n## 地理\\n港口临海。\\n## 势力\\n议会守护港口。'},
+      {id:'export-character',type:'character',title:'角色-阿青',fullContent:'阿青是钟表师。'},
+      {id:'export-user',type:'user',title:'USER-旅行者',fullContent:'旅行者带着旧地图。'},
+      {id:'export-npc',type:'npc',title:'NPC-守卫',fullContent:'守卫负责检查船票。'},
+      {id:'export-story',type:'story',title:'剧情-相遇',fullContent:'旅行者先来到码头，再遇见钟表师。'},
+      {id:'export-greeting',type:'greeting',title:'已选开场白',fullContent:JSON.stringify({schema:'qingli.greetings/v1',first_mes:'{{char}}在码头向{{user}}招手。',alternate_greetings:['另一个完整开场。']})},
+      {id:'export-regex',type:'regex',title:'状态显示',fullContent:JSON.stringify({schema:'qingli.regex-bundle/v1',regex_scripts:[{id:'status-script',scriptName:'状态面板',findRegex:'<status>(.*?)</status>',replaceString:'<div>$1</div>',placement:[2],disabled:false,markdownOnly:true}],worldbook_entries:[{comment:'状态面板输出格式',script_ids:['status-script'],content:'回复末尾输出 <status>当前状态文字</status>，保持标签完整。',constant:true,enabled:true}],examples:[{script_id:'status-script',text:'<status>准备完成</status>'}]})}
+    ];
+    const results=Array.from({length:7},()=>({entries:[]}));results[5]={fields:{name:'港口故事',description:'完整设定见世界书。',first_mes:'不该覆盖用户已经保存的开场白'}};results[6]={fields:{}};
+    const payload=qingliProjects.composePackage({id:'export-project',name:'港口故事',need:''},sources,results),pack={id:'export-check-pack',type:'projectpack',title:'港口故事组合包',fullContent:JSON.stringify(payload)};state.library.push(pack);
+    const c=qingliTavern.buildCard(pack,[]),entries=c.data.character_book.entries;
+    for(const fact of ['港口临海','议会守护港口','阿青是钟表师','旅行者带着旧地图','守卫负责检查船票','先来到码头'])check(entries.some(e=>e.content.includes(fact)),'worldbook includes '+fact);
+    check(c.data.first_mes==='{{char}}在码头向{{user}}招手。'&&c.data.alternate_greetings.includes('另一个完整开场。'),'saved greetings retain their proper fields');
+    const rule=entries.find(e=>e.comment==='状态面板输出格式');check(rule.extensions.qingli_regex_script_ids.includes('status-script'),'output-format entry linked to real script');
+    const script=c.data.extensions.regex_scripts[0];check(script.replaceString==='<div>$1</div>'&&new RegExp(script.findRegex).test('<status>准备完成</status>'),'renderer and output format agree');
+    qingliTavern.open(pack.id);check(!document.getElementById('tavern_first_mes')&&!document.querySelector('#tavernExportDialog textarea')&&!document.querySelector('#tavernExportDialog [name="tavernExtra"]'),'export only uses complete package');
+    let saved,notice='';const oldSave=window.qingliSaveBlob,oldToast=window.toast;window.qingliSaveBlob=async(...args)=>{saved=args};window.toast=value=>notice=value;
+    try{await qingliTavern.download('png');check(!saved&&notice.includes('上传'),'cover still mandatory');const canvas=document.createElement('canvas');canvas.width=20;canvas.height=30;const png=await new Promise(r=>canvas.toBlob(r,'image/png')),transfer=new DataTransfer();transfer.items.add(new File([png],'cover.png',{type:'image/png'}));document.getElementById('tavernCover').files=transfer.files;await qingliTavern.download('png');check(saved?.[2]?.type==='image/png','PNG download generated');const exported=await qingliCardData.readPng(await saved[2].arrayBuffer());check(exported.data.first_mes===c.data.first_mes&&exported.data.extensions.regex_scripts[0].id==='status-script'&&exported.data.extensions.world===exported.data.character_book.name,'downloaded PNG has correct connected fields')}finally{window.qingliSaveBlob=oldSave;window.toast=oldToast;qingliTavern.close()}
+    return {entries:entries.length,opening:true,formatLinked:true,actualPNG:true};
+  })()`);console.log('Complete package export:',packageExport);
   await evaluate(`(()=>{const input=document.getElementById('bookEntryContent');input.value='已经编辑的完整正文';input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-action="select"][data-entry="1"]').click();document.querySelector('[data-action="select"][data-entry="0"]').click();if(document.getElementById('bookEntryContent').value!=='已经编辑的完整正文')throw Error('entry switching lost edit');document.getElementById('bookCopyTitle').value='独立NPC';document.getElementById('bookCopyType').value='npc';document.querySelector('[data-action="copy"]').click()})()`);
   for(let i=0;i<50&&!await evaluate(`document.getElementById('bookStatus').textContent.includes('已另存')`);i++)await delay(50);
   assert(await evaluate(`(()=>{const copy=state.library.find(row=>row.title==='独立NPC'),book=JSON.parse(state.library.find(row=>row.id===testBook).fullContent);return copy?.type==='npc'&&copy.fullContent==='已经编辑的完整正文'&&copy.worldbookEntry.extensions.unknown.preserve&&book.entries.length===42})()`),'copy keeps trigger settings and whole original book');

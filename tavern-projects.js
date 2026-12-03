@@ -46,10 +46,9 @@ export function setCover(libraryId,dataUrl){
     if(!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(dataUrl||''))throw Error('请选择 PNG、JPEG、WebP 或 GIF 图片');
     covers.set(libraryId,dataUrl);return {libraryId,uploaded:true};
 }
-export async function exportCharacter(libraryId){
+export async function exportCharacter(libraryId,options={}){
     const item=library().find(row=>row.id===libraryId);if(!item)throw Error('资料不存在');
-    const card=window.qingliTavern.buildCard(item,[]);
-    if(!text(card.data.first_mes).trim())throw Error('项目组合包尚无开场白，请先在创作中心补充');
+    const card=window.qingliTavern.validateCard(window.qingliTavern.buildCard(item,[],options));
     const cover=covers.get(libraryId);if(!cover)throw Error('请先为这个项目组合包上传角色卡封面图片');
     const blob=await(await fetch(cover)).blob(),bitmap=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=600;canvas.height=900;
     const ratio=Math.max(600/bitmap.width,900/bitmap.height);canvas.getContext('2d').drawImage(bitmap,(600-bitmap.width*ratio)/2,(900-bitmap.height*ratio)/2,bitmap.width*ratio,bitmap.height*ratio);bitmap.close();
