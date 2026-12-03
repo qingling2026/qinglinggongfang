@@ -20,6 +20,7 @@ try{
   await send('Runtime.enable');await send('Network.enable');await send('Network.setBypassServiceWorker',{bypass:true});
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/index.html'});await delay(900);
+  assert(await evaluate(`(()=>{localStorage.setItem('qingli_generator_notice_v30_tavern_persona_appearance','read');showAnnouncementOnce();const mask=document.getElementById('announcementMask'),box=mask.querySelector('.announcementBox');box.scrollTop=box.scrollHeight;const button=box.querySelector('.announcementBtn').getBoundingClientRect(),r=box.getBoundingClientRect(),correct=mask.textContent.includes('清皊工坊4.0更新')&&mask.textContent.includes('新增酒馆插件版本，可在社区下载')&&mask.querySelectorAll('.noticeGrid .noticeItem').length===6&&getComputedStyle(mask).display==='flex'&&button.bottom<=r.bottom+1;closeAnnouncement();showAnnouncementOnce();return correct&&getComputedStyle(mask).display==='none'&&localStorage.getItem('qingli_generator_notice_v30_tavern_persona_appearance')==='read'})()`),'4.0 notice shows once with community download note and reachable confirmation');
   const setup=await evaluate(`(async()=>{
     await qingliWaitForState();closeAnnouncement();window.confirm=()=>true;
     const check=(v,s)=>{if(!v)throw Error(s)};

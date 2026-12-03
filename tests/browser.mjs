@@ -78,6 +78,7 @@ try{
     await waitFor('!!window.qingliWorkshopExtension');
     await evaluate('qingliWorkshopExtension.open()');
     await waitFor(`document.querySelector('[data-status]').textContent==='工坊已就绪'`);
+    assert(await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow,mask=w.document.getElementById('announcementMask');const visible=w.getComputedStyle(mask).display==='flex'&&mask.textContent.includes('清皊工坊4.0更新');w.closeAnnouncement();w.showAnnouncementOnce();return visible&&w.getComputedStyle(mask).display==='none'})()`),'plugin shows 4.0 notice until user confirms it');
     assert.deepEqual(JSON.parse(await evaluate(`JSON.stringify((()=>{const w=document.querySelector('iframe').contentWindow;return {controller:!!w.qingliWorkshopController,firstApp:w.document.querySelector('#appGrid')?.firstElementChild?.id,apiFields:['[data-independent-base]','[data-independent-key]','[data-independent-model]'].every(selector=>document.querySelector(selector))};})())`)),{controller:true,firstApp:'qingliTavernConsoleApp',apiFields:true});
     const toolBooks=await evaluate(`document.querySelector('iframe').contentWindow.qingliWorkshopController.execute('tavern.worldbooks')`);
     assert.equal(toolBooks[0].name,'原世界书');

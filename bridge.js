@@ -150,7 +150,7 @@
     });
     const ready = async () => {
         if (window.qingliWaitForState) await window.qingliWaitForState();
-        window.closeAnnouncement?.();
+        window.showAnnouncementOnce?.();
         document.body.classList.add('qingliSillyTavern');
         const controller = await import('./workshop-controller.js');
         await controller.install({ request: (method, payload) => request(method, payload) });
