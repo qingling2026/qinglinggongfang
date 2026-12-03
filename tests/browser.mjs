@@ -68,6 +68,13 @@ try{
     await waitFor('!!window.qingliWorkshopExtension');
     await evaluate('qingliWorkshopExtension.open()');
     await waitFor(`document.querySelector('[data-status]').textContent==='工坊已就绪'`);
+    assert.deepEqual(JSON.parse(await evaluate(`JSON.stringify((()=>{const w=document.querySelector('iframe').contentWindow;return {controller:!!w.qingliWorkshopController,firstApp:w.document.querySelector('#appGrid')?.firstElementChild?.id,apiFields:['[data-independent-base]','[data-independent-key]','[data-independent-model]'].every(selector=>document.querySelector(selector))};})())`)),{controller:true,firstApp:'qingliTavernConsoleApp',apiFields:true});
+    const toolBooks=await evaluate(`document.querySelector('iframe').contentWindow.qingliWorkshopController.execute('tavern.worldbooks')`);
+    assert.equal(toolBooks[0].name,'原世界书');
+    await evaluate(`document.querySelector('iframe').contentWindow.document.querySelector('#qingliTavernConsoleApp').click()`);
+    await waitFor(`!!document.querySelector('iframe').contentDocument.querySelector('.qingli-tavern-console')`);
+    assert.equal(await evaluate(`document.querySelector('iframe').contentDocument.querySelector('.qingli-tavern-console [data-books]').options[0].value`),'原世界书');
+    await evaluate(`document.querySelector('iframe').contentDocument.querySelector('.qingli-tavern-console [data-close]').click()`);
     const state=await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;return {hostKeep:localStorage.getItem('host-keep'),hostOriginal:localStorage.getItem('qingli_universe_mobile_v8_full_original_tags'),mode:w.qingliStBridge.mode,base:w.state.settings.apiBase,scope:w.__qingliExtensionScope,libraryCount:w.state.library.length};})()`);
     assert.equal(state.hostOriginal,'HOST ORIGINAL');assert.equal(state.hostKeep,'keep');assert.equal(state.mode,'host');assert(state.base.includes('qingli-sillytavern.invalid'));
     const reply=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;return w.qingliV86.robustCallApi('工坊模型测试',{singleRequest:true});})()`);

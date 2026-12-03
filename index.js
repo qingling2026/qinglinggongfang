@@ -1,5 +1,6 @@
 import { GenerationQueue } from './generation.js';
 import { collectTavernContext, prepareMessages, contextPreview } from './tavern-context.js';
+import { TavernService } from './tavern-service.js';
 
 const CHANNEL = 'qingli-workshop-v1';
 const MODULE = 'qingli_workshop';
@@ -11,6 +12,7 @@ let dialog, frame, token, ready, resolveReady, rejectReady, readyTimer;
 let externalGeneration = false;
 let ownGenerationActive = false;
 let initialized = false;
+let tavernService;
 const queue = new GenerationQueue(
     async (prompt, signal) => {
         const context = ctx();
@@ -29,8 +31,9 @@ const queue = new GenerationQueue(
 function settings() {
     const context = ctx();
     if (!context?.extensionSettings) throw new Error('酒馆扩展设置尚未加载');
-    const value = context.extensionSettings[MODULE] ||= { scope: crypto.randomUUID(), mode: 'host' };
+    const value = context.extensionSettings[MODULE] ||= { scope: crypto.randomUUID(), mode: 'host', independent: { apiBase: '', apiKey: '', model: '' } };
     value.scope ||= crypto.randomUUID();
+    value.independent ||= { apiBase: '', apiKey: '', model: '' };
     value.usePreset ??= true; value.useWorldbooks ??= true;
     return value;
 }
@@ -182,15 +185,27 @@ async function onMessage(event) {
     }
     if (data.kind === 'ready') {
         try {
-            await call('initialize', { mode: settings().mode }); clearTimeout(readyTimer); resolveReady();
+            await call('initialize', { mode: settings().mode, independent: settings().independent }); clearTimeout(readyTimer); resolveReady();
             notify('工坊已就绪');
         } catch (error) { rejectReady(error); notify(error.message, true); }
         return;
     }
-    if (data.kind === 'failed') { rejectReady?.(new Error(data.error?.message || '工坊初始化失败')); return; }
+    if (data.kind === 'failed') { const error = new Error(data.error?.message || '工坊初始化失败'); rejectReady?.(error); notify(error.message, true); return; }
     if (data.kind === 'cancel') { queue.cancel(data.id); return; }
     if (data.kind !== 'request' || typeof data.id !== 'string') return;
     try {
+        if (data.method === 'tool') {
+            if (!tavernService) throw new Error('酒馆工具服务尚未初始化');
+            const value = await tavernService.execute(data.payload?.tool, data.payload?.args || {});
+            post({ kind: 'response', id: data.id, ok: true, value });
+            return;
+        }
+        if (data.method === 'assistantCard') {
+            const card = await call('assistantCard');
+            const result = await tavernService.importCharacterCard(card.card, card.png);
+            post({ kind: 'response', id: data.id, ok: true, value: result });
+            return;
+        }
         if (!['generate', 'prepare'].includes(data.method)) throw new Error('不支持的酒馆操作');
         if (!Array.isArray(data.payload?.messages) || !data.payload.messages.length) throw new Error('生成提示词为空');
         const messages = data.payload.messages.map(message => ({ role: ['system','user','assistant'].includes(message.role) ? message.role : 'user', content: String(message.content || '') }));
@@ -213,6 +228,7 @@ function buildDialog() {
     dialog.innerHTML = `<section class="qw-shell">
       <header class="qw-header"><strong>清皊角色工坊</strong><select data-mode aria-label="文本模型连接"><option value="host">酒馆当前连接</option><option value="independent">工坊独立 API</option></select><button type="button" class="menu_button qw-assets-toggle" title="酒馆资料" aria-expanded="false"><i class="fa-solid fa-book"></i><span>酒馆资料</span></button><button type="button" class="menu_button" data-stop title="停止工坊生成" aria-label="停止工坊生成"><i class="fa-solid fa-stop"></i></button><button type="button" class="menu_button" data-close title="关闭工坊" aria-label="关闭工坊"><i class="fa-solid fa-xmark"></i></button></header>
       <section class="qw-assets" hidden>
+        <details class="qw-connection-settings"><summary>独立 API 设置</summary><div class="qw-connection-grid"><label>API 地址<input data-independent-base type="url" placeholder="https://api.openai.com/v1"></label><label>API Key<input data-independent-key type="password" placeholder="sk-..."></label><label>模型<input data-independent-model placeholder="模型名称"></label></div><div class="qw-buttons"><button type="button" class="menu_button" data-save-independent>保存独立 API</button><button type="button" class="menu_button" data-test-independent>测试独立 API</button></div><small>选择“工坊独立 API”后使用这里的连接；酒馆当前连接模式不会覆盖这些设置。</small></details>
         <div class="qw-context-options"><label><input type="checkbox" data-use-preset>读取酒馆当前预设</label><label><input type="checkbox" data-use-worldbooks>读取已启用的全局世界书</label><button type="button" class="menu_button" data-preview-context>查看读取内容</button></div>
         <p data-context-summary class="qw-context-summary"></p>
         <details data-context-preview hidden><summary>预设与全局世界书正文</summary><pre></pre></details>
@@ -230,6 +246,12 @@ function buildDialog() {
     const url = new URL('app/index.html', base); url.searchParams.set('qingliScope', settings().scope); url.searchParams.set('bridgeToken', token);
     frame.src = url.href;
     dialog.querySelector('[data-mode]').value = settings().mode;
+    const independentFields = { apiBase: dialog.querySelector('[data-independent-base]'), apiKey: dialog.querySelector('[data-independent-key]'), model: dialog.querySelector('[data-independent-model]') };
+    const paintIndependent = () => { const saved = settings().independent || {}; independentFields.apiBase.value = saved.apiBase || ''; independentFields.apiKey.value = saved.apiKey || ''; independentFields.model.value = saved.model || ''; };
+    const saveIndependent = async () => { settings().independent = { apiBase: independentFields.apiBase.value.trim(), apiKey: independentFields.apiKey.value.trim(), model: independentFields.model.value.trim() }; storeSettings(); await call('independent', settings().independent); notify('独立 API 已保存'); };
+    paintIndependent();
+    dialog.querySelector('[data-save-independent]').onclick = event => action(saveIndependent, event.currentTarget);
+    dialog.querySelector('[data-test-independent]').onclick = event => action(async () => { await saveIndependent(); await call('testIndependent'); notify('独立 API 连接测试成功'); }, event.currentTarget);
     dialog.querySelector('[data-mode]').onchange = event => action(async () => { const mode = event.target.value; await call('mode', { mode }); settings().mode = mode; storeSettings(); notify(mode === 'host' ? '文本生成使用酒馆当前连接' : '文本生成使用工坊设置中的独立 API'); }, event.target);
     dialog.querySelector('[data-close]').onclick = close;
     dialog.querySelector('[data-stop]').onclick = () => { queue.cancelAll(); notify('已停止工坊生成'); };
@@ -243,7 +265,7 @@ function buildDialog() {
     dialog.querySelector('.qw-assets-toggle').onclick = event => {
         const panel = dialog.querySelector('.qw-assets'); panel.hidden = !panel.hidden;
         event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
-        if (!panel.hidden) action(async () => { await refreshAssets(); await readContext(); });
+        if (!panel.hidden) action(async () => { paintIndependent(); await refreshAssets(); await readContext(); });
     };
     document.body.appendChild(dialog);
 }
@@ -262,6 +284,16 @@ export function onEnable() {
     if (initialized || !ctx()) return;
     initialized = true;
     settings(); storeSettings();
+    tavernService = new TavernService({
+        context: ctx,
+        worldModule,
+        app: async (operation, payload = {}) => {
+            if (operation === 'import') return call('import', payload);
+            if (operation === 'export') return call('export', payload);
+            if (operation === 'library.read') return call('libraryRead', payload);
+            throw new Error('工坊端不支持的协作操作：' + operation);
+        },
+    });
     window.addEventListener('message', onMessage);
     const context = ctx();
     function listen(type, callback) { if (!type || !context.eventSource?.on) return; context.eventSource.on(type, callback); listeners.push(() => context.eventSource.removeListener(type, callback)); }

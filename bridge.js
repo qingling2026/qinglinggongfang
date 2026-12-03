@@ -70,9 +70,22 @@
         initialize(payload) {
             connected = true;
             try { const saved = JSON.parse(localStorage.getItem(configKey) || 'null'); if (saved) independent = saved.independent; } catch {}
+            if (payload.independent?.apiBase) independent = apiSettings(payload.independent);
             return applyMode(payload.mode === 'independent' ? 'independent' : 'host');
         },
         mode: payload => applyMode(payload.mode === 'independent' ? 'independent' : 'host'),
+        independent(payload) {
+            independent = apiSettings(payload || {});
+            localStorage.setItem(configKey, JSON.stringify({ mode, independent }));
+            if (mode === 'independent') applyMode('independent');
+            return { saved: true, mode };
+        },
+        async testIndependent() {
+            if (!independent?.apiBase || !independent?.apiKey || !independent?.model) throw new Error('请先填写独立 API 地址、Key 和模型');
+            const response = await nativeFetch(independent.apiBase.replace(/\/$/, '') + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + independent.apiKey }, body: JSON.stringify({ model: independent.model, messages: [{ role: 'user', content: '只回复：连接成功' }], max_tokens: 8 }) });
+            if (!response.ok) throw new Error('独立 API 测试失败：' + response.status);
+            return { ok: true };
+        },
         list() { return (window.state?.library || []).map(record); },
         async prefillGenerator(payload) {
             if (!['character','npc'].includes(payload.app)) throw new Error('不支持的生成器');
@@ -101,6 +114,12 @@
             if (document.getElementById('libraryScreen')?.classList.contains('active')) window.renderLibrary?.();
             return { added };
         },
+        async libraryRead(payload) {
+            const item = (window.state?.library || []).find(entry => entry.id === payload.id);
+            if (!item) throw new Error('没有找到指定资料');
+            return { id: item.id, title: item.title, type: item.type, fullContent: String(item.fullContent || item.content || item.summary || '') };
+        },
+        assistantCard() { return window.qingliWorkshopController?.assistantCard?.(); },
         export(payload) {
             const item = (window.state.library || []).find(entry => entry.id === payload.id);
             if (!item) throw new Error('未找到所选资料');
@@ -123,7 +142,9 @@
         if (window.qingliWaitForState && !window.__qingliStateHydrated) await window.qingliWaitForState();
         window.closeAnnouncement?.();
         document.body.classList.add('qingliSillyTavern');
+        const controller = await import('./workshop-controller.js');
+        await controller.install({ request: (method, payload) => request(method, payload) });
         post({ kind: 'ready' });
     };
-    ready().catch(error => post({ kind: 'failed', error: { message: error.message } }));
+    ready().catch(error => { console.error('[清皊工坊] iframe 初始化失败', error); post({ kind: 'failed', error: { message: error.message } }); });
 })();

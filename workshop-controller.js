@@ -1,0 +1,187 @@
+export const GENERATORS={world:'世界观',user:'User 人设',character:'角色',npc:'NPC',ensemble:'群像',integrated:'综合',story:'剧情',novel:'小说',stylegen:'文风',beauty:'美化',htmlgen:'HTML',illustration:'插图'};
+export const TOOL_CATALOG=[
+ ['tavern.worldbooks','列出酒馆所有世界书，包含是否为全局启用书籍',{}],
+ ['tavern.worldbook.read','读取指定世界书全文',{name:'准确书名'}],
+ ['tavern.worldbook.import','读取世界书并完整保存到工坊资料库',{name:'准确书名'}],
+ ['tavern.characters','列出酒馆所有角色卡',{}],
+ ['tavern.character.import','读取角色并保存到工坊资料库',{avatar:'列表中的 avatar'}],
+ ['tavern.chats','列出任意角色的聊天存档',{avatar:'角色 avatar'}],
+ ['tavern.memory.read','读取角色指定存档的标准总结和接入的记忆提供器',{avatar:'角色 avatar',chatId:'明确的存档 ID；当前角色可留空'}],
+ ['tavern.memory.import','读取聊天总结并保存到工坊资料库',{avatar:'角色 avatar',chatId:'存档 ID'}],
+ ['library.list','列出工坊资料库所有资料',{}],
+ ['library.read','读取任意工坊资料全文',{id:'资料 ID'}],
+ ['library.save','新建一份工坊资料',{title:'内容标题',type:'worldbook|character|user|npc|story|integrated|skill',content:'完整正文'}],
+ ['assistant.mount','将任意资料挂载到当前助理',{libraryIds:['资料 ID']}],
+ ['generator.prepare','将任意资料挂载到任意生成器并填写目标',{target:'生成器 ID',libraryIds:['资料 ID'],goal:'生成目标'}],
+ ['generator.run','实际运行任意生成器，挂载指定资料并保存生成结果',{target:'生成器 ID',libraryIds:['资料 ID'],goal:'完整生成目标'}],
+ ['tavern.character.create','把资料库中生成的角色、USER 或 NPC 新建为酒馆角色卡',{libraryId:'资料 ID'}],
+ ['tavern.worldbook.create','将生成资料新建为酒馆世界书',{libraryId:'资料 ID',name:'新世界书名称'}],
+ ['tavern.worldbook.append','把生成内容作为新增条目追加到指定世界书，保留原条目',{name:'目标世界书准确名称',libraryIds:['资料 ID']}],
+ ['tavern.assistant.sync','把皊咪助理同步为酒馆可直接聊天的角色卡',{}],
+];
+const HOST_TOOLS=new Set(TOOL_CATALOG.filter(tool=>tool[0].startsWith('tavern.')).map(tool=>tool[0]));
+let adapter,legacySend,busy=false;
+const q=id=>document.getElementById(id);
+const data=()=>window.state.assistantData;
+const library=()=>window.state.library||[];
+const id=prefix=>prefix+'_'+crypto.randomUUID();
+const text=value=>String(value??'').trim();
+const body=item=>text(item?.fullContent||item?.content||item?.summary);
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const person=()=>data().activeId==='default'?data().defaultPersona||{}:(data().custom||[]).find(p=>p.id===data().activeId)||{};
+const history=()=>data().messages[data().activeId||'default']||=[];
+const render=()=>window.qingliV92AssistantChatStudio?.render?.();
+function save(){window.saveState?.();}
+async function persist(item){await window.qingliLibraryPersistenceV26?.persistLibrary?.(item?.id);save();}
+function selectedItems(ids){
+    if(!Array.isArray(ids))throw new Error('libraryIds 必须为资料 ID 数组');
+    return ids.map(value=>{const item=library().find(item=>item.id===value);if(!item)throw new Error('资料不存在：'+value);return item;});
+}
+function referenceText(items){return items.map(item=>'【挂载资料｜'+item.title+'｜'+item.id+'】\n'+body(item)).join('\n\n');}
+function attachReferences(items){
+    if(typeof currentRefs!=='undefined')currentRefs=items.length?[{id:'qingli-mounted-bundle',type:'integrated',title:items.map(item=>item.title).join('、'),mode:'强制遵守',fullContent:referenceText(items),summary:'本次选择 '+items.length+' 份资料'}]:[null,null,null,null,null];
+    window.renderRefViews?.();
+}
+function fillGenerator(target,goal){
+    const fields={world:['world_goal'],user:['goal','extra'],character:['goal','coreHook','extra'],npc:['npcNeed','npcProject','npcCustom'],ensemble:['goal','groupHook'],integrated:['integratedGoal','mergeNote'],story:['storyGoal','storyExisting'],novel:['novelNote'],stylegen:['styleSourceText','styleExtra'],beauty:['beautyNeed'],htmlgen:['htmlGenNeed'],illustration:['illustrationNeed']}[target]||[];
+    const field=fields.map(q).find(node=>node?.matches('textarea,input'))||document.querySelector('#appContent textarea:not([data-tag-custom])');
+    if(!field)throw new Error('生成器主要信息框未找到：'+target);
+    field.value=goal;field.dispatchEvent(new Event('input',{bubbles:true}));
+    return field.id;
+}
+export async function execute(tool,args={}){
+    if(HOST_TOOLS.has(tool))return adapter.request('tool',{tool,args});
+    if(tool==='library.list')return library().map(item=>({id:item.id,title:item.title,type:item.type,summary:item.summary||''}));
+    if(tool==='library.read'){const item=selectedItems([args.id])[0];return {id:item.id,title:item.title,type:item.type,fullContent:body(item)};}
+    if(tool==='library.save'){
+        if(!text(args.title)||!text(args.content))throw new Error('新资料缺少标题或正文');
+        const item={id:id('library'),title:args.title,type:args.type||'integrated',fullContent:args.content,summary:text(args.content).slice(0,200),sourceApp:'皊咪酒馆工具',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+        library().unshift(item);await persist(item);return {libraryId:item.id,title:item.title,status:'saved'};
+    }
+    if(tool==='assistant.mount'){
+        const items=selectedItems(args.libraryIds);person().knowledgeIds=[...new Set([...(person().knowledgeIds||[]),...items.map(item=>item.id)])];save();return {mounted:items.map(item=>({id:item.id,title:item.title}))};
+    }
+    if(tool==='generator.prepare'||tool==='generator.run'){
+        if(!Object.hasOwn(GENERATORS,args.target))throw new Error('未知生成器：'+args.target);
+        const items=selectedItems(args.libraryIds||[]),goal=text(args.goal);
+        if(!goal)throw new Error('请填写生成目标');
+        if(tool.endsWith('.prepare')){
+            window.openApp(args.target);await new Promise(resolve=>setTimeout(resolve,300));
+            attachReferences(items);const field=fillGenerator(args.target,goal+'\n\n'+referenceText(items));
+            data().generatorMounts ||= {};data().generatorMounts[args.target]=items.map(item=>item.id);save();return {target:args.target,field,mounted:items.map(item=>item.id),status:'prepared'};
+        }
+        const runner=window.qingliV87;
+        if(typeof runner?.runGeneratorFromAssistant!=='function')throw new Error('生成器执行器未加载');
+        if(window.state.currentApp!=='assistant')window.qx2OpenChat(data().activeId||'default');
+        data().generatorMounts ||= {};data().generatorMounts[args.target]=items.map(item=>item.id);
+        const raw=await runner.runGeneratorFromAssistant(args.target,goal+'\n\n'+referenceText(items),message=>{const pending=history().findLast(message=>message.pending&&message.toolOrchestrator);if(pending){pending.text=message;render();}});
+        const receipt=runner.getLastGeneratorRun?.();
+        if(!receipt?.ok||!receipt.saved||!receipt.libraryIds?.length)throw new Error('生成器没有返回成功保存回执');
+        return {...receipt,content:raw,library:receipt.libraryIds.map(value=>{const item=library().find(item=>item.id===value);return {id:value,title:item?.title,type:item?.type};})};
+    }
+    if(tool==='tavern.assistant.sync')return adapter.request('assistantCard',{});
+    if(tool==='app.console'){await openConsole();return true;}
+    throw new Error('未知工坊工具：'+tool);
+}
+
+function planJSON(raw){const source=text(raw).replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');const start=source.indexOf('{'),end=source.lastIndexOf('}');if(start<0||end<=start)throw new Error('助理工具规划未返回有效 JSON');return JSON.parse(source.slice(start,end+1));}
+function compact(value){
+    const copy=structuredClone(value);
+    function walk(node){if(!node||typeof node!=='object')return;for(const key of Object.keys(node)){if(typeof node[key]==='string'&&node[key].length>30000)node[key]=node[key].slice(0,30000)+'\n[正文较长，可继续调用 library.read 读取或直接使用已保存资料 ID]';else walk(node[key]);}}
+    walk(copy);return copy;
+}
+async function orchestrate(request){
+    const log=history(),user={id:id('message'),role:'user',text:request,createdAt:new Date().toISOString()},pending={id:id('message'),role:'assistant',text:'正在读取和处理资料…',pending:true,toolOrchestrator:true,createdAt:new Date().toISOString()};
+    log.push(user,pending);save();render();const steps=[],seen=new Set();
+    try{
+        for(let turn=0;turn<12;turn++){
+            const p=person(),prompt=['你是皊咪的真实工具执行规划器。只能选择给出的工具；每次执行一个步骤，再根据真实回执继续。','目标是完整完成用户要求的读取、保存、挂载、生成和导入链路，不得把“我会做”当作已完成。没有必要工具时返回 chat。完成后返回 done 和自然中文 reply。','只返回 JSON：{"tool":"工具名|done|chat","args":{},"reply":"最终回复"}。工具参数中的资料 ID、角色 avatar、chatId、世界书名都必须来自实际回执或用户明确指定。','世界书不是所有回复的强制规则。仅在当前任务要求时读取；生成前先保存所需世界书、角色和记忆到资料库，把这些 libraryIds 显式交给 generator.run。使用其回执的新资料 ID 导入角色卡或追加世界书。','tavern.worldbook.append 只新增条目。没有明确目标世界书或角色/存档重名时，以 done 提出准确的澄清问题，不要随意选择。','可用生成器：'+JSON.stringify(GENERATORS),'工具：'+JSON.stringify(TOOL_CATALOG),'人格：'+text(p.persona),'长期记忆：'+text(p.memory)+'\n'+text(p.memorySummary),'近期聊天：'+log.filter(message=>!message.pending&&!message.stickerId).slice(-16).map(message=>message.role+'：'+text(message.text)).join('\n'),'工坊已挂载资料：'+referenceText(selectedItems(p.knowledgeIds||[])),'当前用户任务：'+request,'本次已执行的步骤与真实回执：'+JSON.stringify(compact(steps))].join('\n\n');
+            const plan=planJSON(await window.qingliV86.robustCallApi(prompt,{singleRequest:true,timeout:60000,temperature:.1}));
+            if(plan.tool==='chat'&&!steps.length){log.splice(log.indexOf(user),2);return {fallback:true};}
+            if(plan.tool==='done'||plan.tool==='chat'){
+                pending.text=text(plan.reply)||(steps.length?'任务已执行，结果已保存。':'请补充具体的世界书或角色名称。');
+                delete pending.pending;pending.toolExecution={target:'tavern_workshop',status:steps.length?'succeeded':'needs_clarification',steps};return {messages:log.slice(log.indexOf(user)+1)};
+            }
+            if(!TOOL_CATALOG.some(tool=>tool[0]===plan.tool))throw new Error('模型选择了不可用工具：'+plan.tool);
+            const signature=JSON.stringify([plan.tool,plan.args||{}]);
+            if(seen.has(signature))throw new Error('同一个工具步骤重复执行，已停止以避免重复保存');
+            seen.add(signature);pending.text='正在执行：'+plan.tool;render();
+            let result;
+            try{result=await execute(plan.tool,plan.args||{});steps.push({tool:plan.tool,args:plan.args||{},ok:true,result});}
+            catch(error){steps.push({tool:plan.tool,args:plan.args||{},ok:false,error:error.message});}
+        }
+        throw new Error('已达到本次工具步骤上限，请根据已完成回执继续');
+    }catch(error){pending.text='本次处理未完成：'+error.message;delete pending.pending;pending.toolExecution={target:'tavern_workshop',status:'failed',steps};return {messages:[pending]};}
+    finally{save();render();}
+}
+function needTools(request){return /酒馆|全局世界书|聊天总结|记忆数据|角色卡|挂载|新增条目|追加条目|(?:资料库|资料).{0,30}(?:生成器|生成)|(?:生成器|生成).{0,30}(?:资料库|资料)/i.test(request);}
+async function send(){
+    if(busy)return;
+    const input=q('assistantInput'),request=text(input?.value);
+    if(!request||!needTools(request))return legacySend();
+    busy=true;input.value='';
+    try{const result=await orchestrate(request);if(result.fallback){q('assistantInput').value=request;return await legacySend();}return result;}
+    finally{busy=false;}
+}
+function mediaMessage(message){
+    const sticker=(data().stickers||[]).find(sticker=>sticker.id===message.stickerId);
+    return {...structuredClone(message),stickerSrc:sticker?new URL(sticker.src,document.baseURI).href:undefined};
+}
+export async function sendNative({text:request,chatId}){
+    if(busy||data().nativeSendBusy)throw new Error('皊咪正在处理另一项任务，请稍后再发送');
+    data().nativeSendBusy=true;
+    try{
+        window.qx2OpenChat('default');
+        data().nativeConversations ||= {};
+        const key=String(chatId||'default'),existing=data().nativeConversations[key];
+        if(existing)window.qx2RestoreConversation?.(existing);else{window.qx2NewConversation?.();data().nativeConversations[key]=data().conversations?.default?.activeId;}
+        const log=history(),before=new Set(log.map(message=>message.id));
+        q('assistantInput').value=request;await window.qx2Send();
+        return {messages:history().filter(message=>message.role==='assistant'&&!message.pending&&!before.has(message.id)).map(mediaMessage)};
+    }finally{delete data().nativeSendBusy;save();}
+}
+export async function assistantCard(){
+    const p=data().defaultPersona||{};
+    const card={spec:'chara_card_v3',spec_version:'3.0',data:{name:p.name||'皊咪',description:text(p.persona),personality:'温柔、认真、会实际调用角色工坊工具的创作助理。',scenario:'陪伴用户管理世界书、角色、记忆和创作资料。',first_mes:'本咪在。告诉我想读取哪本世界书、哪个角色或哪份记忆，我会把资料整理好，再按你的要求生成和归档。',mes_example:'',creator_notes:'由清皊角色工坊扩展同步。扩展启用时使用工坊助理执行器；停用扩展后仅保留普通角色对话。',tags:['清皊工坊','助理'],extensions:{qingli_workshop:{assistantId:'default',version:2}},alternate_greetings:[]}};
+    const response=await fetch(new URL('icons/qingmi-avatar.jpg',document.baseURI));
+    if(!response.ok)return {card};
+    const bitmap=await createImageBitmap(await response.blob()),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+    const cover=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    const encoded=window.qingliTavern.encodePng(await cover.arrayBuffer(),card);
+    const png=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(encoded);});
+    return {card,png};
+}
+
+function fixAssets(){
+    const d=data();
+    if(d.defaultPersona&&/^\/?(?:\.\/)?icons\/qingmi-avatar\.jpg$/.test(d.defaultPersona.avatar||''))d.defaultPersona.avatar=new URL('icons/qingmi-avatar.jpg',document.baseURI).href;
+    const files=['00EEDE9A2D4B0B00B6A951326C81866C.jpg','14C03343F0A0D19E6A5478C2DD6D77B9.jpg','17A90B686BB61A5C06A69DE9E42509DB.jpg','1B294C456213FD9D5E9630B4AA6E1040.jpg','25F95623A62CC055939B6C84E1BE255F.jpg','294FD574B2649409CA015608C27C6AD0.jpg','33C42E67388E006B811A447691FBC247.jpg','3427E3E58A70E5DBDC5B9267C0B3F6D2.jpg','4DFBEF2479B552C1715D54BD36C4001C.jpg','61AEC154DABC41C9CF5A6AD9914D6634.jpg'];
+    const external=new Map();let sequence=0;
+    for(const sticker of d.stickers||[]){
+        if(/^qingmi_word_sticker_/.test(sticker.id)&&/^https?:/.test(sticker.src||'')){
+            if(!external.has(sticker.src))external.set(sticker.src,new URL('icons/qingmi-stickers/'+files[sequence++%files.length],document.baseURI).href);
+            sticker.src=external.get(sticker.src);
+        }else if(/^\/?(?:\.\/)?icons\//.test(sticker.src||''))sticker.src=new URL(sticker.src.replace(/^\//,''),document.baseURI).href;
+    }
+    save();
+}
+
+export async function install(connection){
+    adapter=connection;
+    const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./workshop.css',import.meta.url).href;document.head.appendChild(css);
+    fixAssets();legacySend=window.qx2Send;window.qx2Send=send;window.qx2ReliableSend=send;
+    function launcher(){
+        const grid=q('appGrid');if(!grid)return;
+        let button=q('qingliTavernConsoleApp');
+        if(!button){button=document.createElement('button');button.id='qingliTavernConsoleApp';button.className='appCard';button.dataset.app='tavern-console';button.innerHTML='<div class="appIcon blueIcon">酒</div><div class="appName">酒馆操作台</div><div class="appDesc">读取、保存、挂载与生成</div>';button.onclick=()=>openConsole();}
+        if(grid.firstElementChild!==button)grid.prepend(button);
+    }
+    launcher();const grid=q('appGrid');if(grid)new MutationObserver(()=>{launcher();}).observe(grid,{childList:true});
+    const home=window.goHome;window.goHome=function(){const result=home.apply(this,arguments);launcher();return result;};
+    window.qingliWorkshopController={execute,sendNative,assistantCard,openConsole};
+}
+
+async function openConsole(){
+    const {renderConsole}=await import('./workshop-ui.js');
+    return renderConsole({adapter,execute,library,person,escape,GENERATORS,save});
+}
