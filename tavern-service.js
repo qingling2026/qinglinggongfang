@@ -129,10 +129,6 @@ export class TavernService {
             const wanted=String(args.name||data.name||'工坊世界书').replace(/[\\/:*?"<>|]/g,'_');let name=wanted,i=1;while(names.has(name.toLowerCase()))name=wanted+'（工坊 '+i+++'）';
             await this.post('/api/worldinfo/edit',{name,data});await (await this.worldModule()).updateWorldInfoList?.();return {name,status:'succeeded'};
         }
-        if(name==='tavern.assistant.sync'){
-            const generated=await this.app('assistantCard');
-            return this.importCharacterCard(generated.card,generated.png);
-        }
         throw new Error('不支持的酒馆工具：'+name);
     }
 }

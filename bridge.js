@@ -119,7 +119,7 @@
             if (!item) throw new Error('没有找到指定资料');
             return { id: item.id, title: item.title, type: item.type, fullContent: String(item.fullContent || item.content || item.summary || '') };
         },
-        assistantCard() { return window.qingliWorkshopController?.assistantCard?.(); },
+        openAssistant() { window.qx2OpenChat?.('default'); return { opened: true }; },
         export(payload) {
             const item = (window.state.library || []).find(entry => entry.id === payload.id);
             if (!item) throw new Error('未找到所选资料');

@@ -1,15 +1,15 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-export async function renderConsole({ execute, library, GENERATORS, save }) {
+export async function renderConsole({ execute, library, GENERATORS, save, launcher }) {
     document.querySelector('.qingli-tavern-console')?.remove();
     const root = document.createElement('section');
     root.className = 'qingli-tavern-console';
     root.innerHTML = `<div class="qtc-head"><div><b>酒馆操作台</b><small>读取酒馆资料，保存到工坊，再挂载到任意生成器</small></div><button type="button" data-close aria-label="关闭">×</button></div>
-      <div class="qtc-tabs"><button type="button" data-tab="read" class="active">酒馆资料</button><button type="button" data-tab="generate">生成与挂载</button><button type="button" data-tab="sync">皊咪同步</button></div>
+      <div class="qtc-tabs"><button type="button" data-tab="read" class="active">酒馆资料</button><button type="button" data-tab="generate">生成与挂载</button><button type="button" data-tab="floating">悬浮球</button></div>
       <div class="qtc-body">
         <section data-panel="read" class="qtc-panel active"><div class="qtc-actions"><button type="button" data-list-books>刷新世界书</button><button type="button" data-list-characters>刷新角色卡</button></div><div class="qtc-columns"><div><h4>世界书</h4><select data-books size="7"></select><div class="qtc-actions"><button type="button" data-read-book>读取并保存</button><button type="button" data-append-book>追加生成资料</button></div></div><div><h4>角色卡</h4><select data-characters size="7"></select><div class="qtc-actions"><button type="button" data-read-character>读取并保存</button><button type="button" data-list-chats>查看聊天存档</button></div><select data-chats size="4" hidden></select><button type="button" data-read-memory hidden>读取并保存聊天记忆</button></div></div><pre data-read-output>选择一项后执行操作，结果会显示在这里。</pre></section>
         <section data-panel="generate" class="qtc-panel"><label>生成器<select data-generator>${Object.entries(GENERATORS).map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('')}</select></label><label>挂载资料<select data-library size="8" multiple></select></label><label>生成目标<textarea data-goal rows="5" placeholder="例如：读取已挂载世界书和角色记忆，生成一名与港口旧案有关的 NPC"></textarea></label><div class="qtc-actions"><button type="button" data-refresh-library>刷新资料库</button><button type="button" data-prepare>只挂载并打开生成器</button><button type="button" data-run>运行生成并保存</button></div><pre data-generate-output>尚未执行生成任务。</pre></section>
-        <section data-panel="sync" class="qtc-panel"><p>同步后，皊咪会作为一张角色卡导入酒馆。扩展启用时，它可以继续调用本操作台、读取资料、挂载生成器并保存结果。</p><button type="button" data-sync>同步皊咪角色卡到酒馆</button><pre data-sync-output></pre></section>
+        <section data-panel="floating" class="qtc-panel"><h4>皊咪悬浮球</h4><label class="qtc-toggle"><input type="checkbox" data-floating-enabled><span>在酒馆页面显示皊咪悬浮球</span></label><p>开启后会在酒馆页面显示可拖动的皊咪头像。点击悬浮球会打开角色工坊并进入皊咪聊天。</p><pre data-floating-status>正在读取悬浮球设置…</pre></section>
       </div>`;
     document.body.append(root);
     const out = selector => root.querySelector(selector);
@@ -34,7 +34,23 @@ export async function renderConsole({ execute, library, GENERATORS, save }) {
     out('[data-refresh-library]').onclick = event => run(event.currentTarget, refreshLibrary, '[data-generate-output]');
     out('[data-prepare]').onclick = event => run(event.currentTarget, () => execute('generator.prepare', { target: out('[data-generator]').value, libraryIds: selected('[data-library]'), goal: out('[data-goal]').value.trim() }), '[data-generate-output]');
     out('[data-run]').onclick = event => run(event.currentTarget, () => execute('generator.run', { target: out('[data-generator]').value, libraryIds: selected('[data-library]'), goal: out('[data-goal]').value.trim() }), '[data-generate-output]');
-    out('[data-sync]').onclick = event => run(event.currentTarget, () => execute('tavern.assistant.sync'), '[data-sync-output]');
+    const floating = out('[data-floating-enabled]');
+    try {
+        const current = await launcher?.get?.();
+        floating.checked = !!current?.enabled;
+        status('[data-floating-status]', current?.enabled ? '皊咪悬浮球已开启。可在酒馆页面拖动头像调整位置。' : '皊咪悬浮球当前已关闭。');
+    }
+    catch (error) { status('[data-floating-status]', '读取悬浮球设置失败：' + error.message); }
+    floating.onchange = async () => {
+        floating.disabled = true;
+        try {
+            const result = await launcher?.set?.(floating.checked);
+            status('[data-floating-status]', result?.enabled ? '皊咪悬浮球已开启。可在酒馆页面拖动头像调整位置。' : '皊咪悬浮球已关闭。');
+        } catch (error) {
+            floating.checked = !floating.checked;
+            status('[data-floating-status]', '设置失败：' + error.message);
+        } finally { floating.disabled = false; }
+    };
     await Promise.allSettled([refreshBooks(), refreshCharacters(), refreshLibrary()]);
     return root;
 }

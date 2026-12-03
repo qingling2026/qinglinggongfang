@@ -17,7 +17,6 @@ export const TOOL_CATALOG=[
  ['tavern.character.create','把资料库中生成的角色、USER 或 NPC 新建为酒馆角色卡',{libraryId:'资料 ID'}],
  ['tavern.worldbook.create','将生成资料新建为酒馆世界书',{libraryId:'资料 ID',name:'新世界书名称'}],
  ['tavern.worldbook.append','把生成内容作为新增条目追加到指定世界书，保留原条目',{name:'目标世界书准确名称',libraryIds:['资料 ID']}],
- ['tavern.assistant.sync','把皊咪助理同步为酒馆可直接聊天的角色卡',{}],
 ];
 const HOST_TOOLS=new Set(TOOL_CATALOG.filter(tool=>tool[0].startsWith('tavern.')).map(tool=>tool[0]));
 let adapter,legacySend,busy=false;
@@ -79,7 +78,6 @@ export async function execute(tool,args={}){
         if(!receipt?.ok||!receipt.saved||!receipt.libraryIds?.length)throw new Error('生成器没有返回成功保存回执');
         return {...receipt,content:raw,library:receipt.libraryIds.map(value=>{const item=library().find(item=>item.id===value);return {id:value,title:item?.title,type:item?.type};})};
     }
-    if(tool==='tavern.assistant.sync')return adapter.request('assistantCard',{});
     if(tool==='app.console'){await openConsole();return true;}
     throw new Error('未知工坊工具：'+tool);
 }
@@ -94,8 +92,14 @@ async function orchestrate(request){
     const log=history(),user={id:id('message'),role:'user',text:request,createdAt:new Date().toISOString()},pending={id:id('message'),role:'assistant',text:'正在读取和处理资料…',pending:true,toolOrchestrator:true,createdAt:new Date().toISOString()};
     log.push(user,pending);save();render();const steps=[],seen=new Set();
     try{
+        if(/(?:酒馆|SillyTavern).{0,16}(?:全局)?世界书|(?:全局)?世界书.{0,16}(?:酒馆|SillyTavern)/i.test(request)){
+            pending.text='正在读取酒馆世界书列表…';render();
+            const result=await execute('tavern.worldbooks');
+            const args={};seen.add(JSON.stringify(['tavern.worldbooks',args]));
+            steps.push({tool:'tavern.worldbooks',args,ok:true,result});
+        }
         for(let turn=0;turn<12;turn++){
-            const p=person(),prompt=['你是皊咪的真实工具执行规划器。只能选择给出的工具；每次执行一个步骤，再根据真实回执继续。','目标是完整完成用户要求的读取、保存、挂载、生成和导入链路，不得把“我会做”当作已完成。没有必要工具时返回 chat。完成后返回 done 和自然中文 reply。','只返回 JSON：{"tool":"工具名|done|chat","args":{},"reply":"最终回复"}。工具参数中的资料 ID、角色 avatar、chatId、世界书名都必须来自实际回执或用户明确指定。','世界书不是所有回复的强制规则。仅在当前任务要求时读取；生成前先保存所需世界书、角色和记忆到资料库，把这些 libraryIds 显式交给 generator.run。使用其回执的新资料 ID 导入角色卡或追加世界书。','tavern.worldbook.append 只新增条目。没有明确目标世界书或角色/存档重名时，以 done 提出准确的澄清问题，不要随意选择。','可用生成器：'+JSON.stringify(GENERATORS),'工具：'+JSON.stringify(TOOL_CATALOG),'人格：'+text(p.persona),'长期记忆：'+text(p.memory)+'\n'+text(p.memorySummary),'近期聊天：'+log.filter(message=>!message.pending&&!message.stickerId).slice(-16).map(message=>message.role+'：'+text(message.text)).join('\n'),'工坊已挂载资料：'+referenceText(selectedItems(p.knowledgeIds||[])),'当前用户任务：'+request,'本次已执行的步骤与真实回执：'+JSON.stringify(compact(steps))].join('\n\n');
+            const p=person(),prompt=['你是皊咪的真实工具执行规划器。只能选择给出的工具；每次执行一个步骤，再根据真实回执继续。','目标是完整完成用户要求的读取、保存、挂载、生成和导入链路，不得把“我会做”当作已完成。没有必要工具时返回 chat。完成后返回 done 和自然中文 reply。','只返回 JSON：{"tool":"工具名|done|chat","args":{},"reply":"最终回复"}。工具参数中的资料 ID、角色 avatar、chatId、世界书名都必须来自实际回执或用户明确指定。','酒馆世界书请求优先使用 tavern.worldbooks 和 tavern.worldbook.read/import；不要把酒馆书名拿去 library.list/library.read 搜索。已有世界书列表回执时，准确使用其中的 name/global 字段。','世界书不是所有回复的强制规则。仅在当前任务要求时读取；生成前先保存所需世界书、角色和记忆到资料库，把这些 libraryIds 显式交给 generator.run。使用其回执的新资料 ID 导入角色卡或追加世界书。','tavern.worldbook.append 只新增条目。没有明确目标世界书或角色/存档重名时，以 done 提出准确的澄清问题，不要随意选择。','可用生成器：'+JSON.stringify(GENERATORS),'工具：'+JSON.stringify(TOOL_CATALOG),'人格：'+text(p.persona),'长期记忆：'+text(p.memory)+'\n'+text(p.memorySummary),'近期聊天：'+log.filter(message=>!message.pending&&!message.stickerId).slice(-16).map(message=>message.role+'：'+text(message.text)).join('\n'),'工坊已挂载资料：'+referenceText(selectedItems(p.knowledgeIds||[])),'当前用户任务：'+request,'本次已执行的步骤与真实回执：'+JSON.stringify(compact(steps))].join('\n\n');
             const plan=planJSON(await window.qingliV86.robustCallApi(prompt,{singleRequest:true,timeout:60000,temperature:.1}));
             if(plan.tool==='chat'&&!steps.length){log.splice(log.indexOf(user),2);return {fallback:true};}
             if(plan.tool==='done'||plan.tool==='chat'){
@@ -140,18 +144,6 @@ export async function sendNative({text:request,chatId}){
         return {messages:history().filter(message=>message.role==='assistant'&&!message.pending&&!before.has(message.id)).map(mediaMessage)};
     }finally{delete data().nativeSendBusy;save();}
 }
-export async function assistantCard(){
-    const p=data().defaultPersona||{};
-    const card={spec:'chara_card_v3',spec_version:'3.0',data:{name:p.name||'皊咪',description:text(p.persona),personality:'温柔、认真、会实际调用角色工坊工具的创作助理。',scenario:'陪伴用户管理世界书、角色、记忆和创作资料。',first_mes:'本咪在。告诉我想读取哪本世界书、哪个角色或哪份记忆，我会把资料整理好，再按你的要求生成和归档。',mes_example:'',creator_notes:'由清皊角色工坊扩展同步。扩展启用时使用工坊助理执行器；停用扩展后仅保留普通角色对话。',tags:['清皊工坊','助理'],extensions:{qingli_workshop:{assistantId:'default',version:2}},alternate_greetings:[]}};
-    const response=await fetch(new URL('icons/qingmi-avatar.jpg',document.baseURI));
-    if(!response.ok)return {card};
-    const bitmap=await createImageBitmap(await response.blob()),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
-    const cover=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    const encoded=window.qingliTavern.encodePng(await cover.arrayBuffer(),card);
-    const png=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(encoded);});
-    return {card,png};
-}
-
 function fixAssets(){
     const d=data();
     if(d.defaultPersona&&/^\/?(?:\.\/)?icons\/qingmi-avatar\.jpg$/.test(d.defaultPersona.avatar||''))d.defaultPersona.avatar=new URL('icons/qingmi-avatar.jpg',document.baseURI).href;
@@ -178,10 +170,10 @@ export async function install(connection){
     }
     launcher();const grid=q('appGrid');if(grid)new MutationObserver(()=>{launcher();}).observe(grid,{childList:true});
     const home=window.goHome;window.goHome=function(){const result=home.apply(this,arguments);launcher();return result;};
-    window.qingliWorkshopController={execute,sendNative,assistantCard,openConsole};
+    window.qingliWorkshopController={execute,sendNative,openConsole};
 }
 
 async function openConsole(){
     const {renderConsole}=await import('./workshop-ui.js');
-    return renderConsole({adapter,execute,library,person,escape,GENERATORS,save});
+    return renderConsole({adapter,execute,library,person,escape,GENERATORS,save,launcher:{get:()=>adapter.request('launcher.get'),set:enabled=>adapter.request('launcher.set',{enabled})}});
 }

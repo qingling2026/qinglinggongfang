@@ -13,6 +13,8 @@ let externalGeneration = false;
 let ownGenerationActive = false;
 let initialized = false;
 let tavernService;
+let floatingBall;
+let externalGenerationStartedAt = 0;
 const queue = new GenerationQueue(
     async (prompt, signal) => {
         const context = ctx();
@@ -25,8 +27,87 @@ const queue = new GenerationQueue(
         finally { ownGenerationActive = false; }
     },
     () => { if (ownGenerationActive) ctx()?.stopGeneration?.(); },
-    () => externalGeneration,
+    isExternalGenerationBusy,
 );
+
+function isExternalGenerationBusy() {
+    if (!externalGeneration) return false;
+    const context = ctx();
+    for (const key of ['isGenerating', 'is_generating', 'is_send_press']) {
+        if (typeof context?.[key] === 'boolean') return context[key];
+    }
+    const stopControl = document.querySelector('#send_but .fa-stop, #send_but.fa-stop, #mes_stop, #stop_but');
+    if (stopControl && stopControl.getClientRects().length) return true;
+    if (Date.now() - externalGenerationStartedAt > 90000) {
+        externalGeneration = false;
+        return false;
+    }
+    return true;
+}
+
+function persistFloatingPosition() {
+    if (!floatingBall) return;
+    const rect = floatingBall.getBoundingClientRect();
+    settings().floatingBallPosition = { left: Math.round(rect.left), top: Math.round(rect.top) };
+    storeSettings();
+}
+
+function renderFloatingBall() {
+    if (!settings().floatingBallEnabled) {
+        floatingBall?.remove();
+        floatingBall = null;
+        return;
+    }
+    if (!floatingBall) {
+        floatingBall = document.createElement('button');
+        floatingBall.type = 'button';
+        floatingBall.id = 'qingli-workshop-floating-ball';
+        floatingBall.className = 'qw-floating-ball';
+        floatingBall.setAttribute('aria-label', '打开清皊角色工坊并进入皊咪聊天');
+        floatingBall.title = '皊咪 · 打开角色工坊';
+        floatingBall.innerHTML = `<img src="${new URL('app/icons/qingmi-avatar.jpg', base).href}" alt="">`;
+        let pointerOrigin = null;
+        let dragged = false;
+        floatingBall.addEventListener('pointerdown', event => {
+            if (event.button !== 0) return;
+            const rect = floatingBall.getBoundingClientRect();
+            pointerOrigin = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
+            dragged = false;
+            floatingBall.setPointerCapture(event.pointerId);
+        });
+        floatingBall.addEventListener('pointermove', event => {
+            if (!pointerOrigin) return;
+            const dx = event.clientX - pointerOrigin.x, dy = event.clientY - pointerOrigin.y;
+            if (Math.abs(dx) + Math.abs(dy) > 5) dragged = true;
+            if (!dragged) return;
+            const maxLeft = Math.max(0, innerWidth - floatingBall.offsetWidth);
+            const maxTop = Math.max(0, innerHeight - floatingBall.offsetHeight);
+            floatingBall.style.left = Math.max(0, Math.min(maxLeft, pointerOrigin.left + dx)) + 'px';
+            floatingBall.style.top = Math.max(0, Math.min(maxTop, pointerOrigin.top + dy)) + 'px';
+        });
+        const endDrag = () => {
+            if (!pointerOrigin) return;
+            pointerOrigin = null;
+            if (dragged) {
+                persistFloatingPosition();
+                floatingBall.dataset.dragged = 'true';
+                setTimeout(() => { if (floatingBall) delete floatingBall.dataset.dragged; }, 0);
+            }
+        };
+        floatingBall.addEventListener('pointerup', endDrag);
+        floatingBall.addEventListener('pointercancel', endDrag);
+        floatingBall.addEventListener('click', event => {
+            if (event.detail && floatingBall.dataset.dragged === 'true') { event.preventDefault(); return; }
+            open({ assistant: true });
+        });
+        document.body.appendChild(floatingBall);
+    }
+    const saved = settings().floatingBallPosition;
+    const left = Number.isFinite(saved?.left) ? saved.left : Math.max(10, innerWidth - 74);
+    const top = Number.isFinite(saved?.top) ? saved.top : Math.round(innerHeight * .62);
+    floatingBall.style.left = Math.max(0, Math.min(Math.max(0, innerWidth - 60), left)) + 'px';
+    floatingBall.style.top = Math.max(0, Math.min(Math.max(0, innerHeight - 60), top)) + 'px';
+}
 
 function settings() {
     const context = ctx();
@@ -194,6 +275,17 @@ async function onMessage(event) {
     if (data.kind === 'cancel') { queue.cancel(data.id); return; }
     if (data.kind !== 'request' || typeof data.id !== 'string') return;
     try {
+        if (data.method === 'launcher.get') {
+            post({ kind: 'response', id: data.id, ok: true, value: { enabled: !!settings().floatingBallEnabled } });
+            return;
+        }
+        if (data.method === 'launcher.set') {
+            settings().floatingBallEnabled = !!data.payload?.enabled;
+            storeSettings();
+            renderFloatingBall();
+            post({ kind: 'response', id: data.id, ok: true, value: { enabled: settings().floatingBallEnabled } });
+            return;
+        }
         if (data.method === 'tool') {
             if (!tavernService) throw new Error('酒馆工具服务尚未初始化');
             const value = await tavernService.execute(data.payload?.tool, data.payload?.args || {});
@@ -263,11 +355,12 @@ function buildDialog() {
     };
     document.body.appendChild(dialog);
 }
-export function open() {
+export function open(options = {}) {
     try {
         if (!dialog) buildDialog();
         if (!dialog.open) dialog.showModal();
         document.documentElement.classList.add('qingli-workshop-open');
+        if (options.assistant) action(() => call('openAssistant'));
     } catch (error) { notify(error.message, true); }
 }
 export function close() {
@@ -285,15 +378,16 @@ export function onEnable() {
             if (operation === 'import') return call('import', payload);
             if (operation === 'export') return call('export', payload);
             if (operation === 'library.read') return call('libraryRead', payload);
-            if (operation === 'assistantCard') return call('assistantCard', payload);
             throw new Error('工坊端不支持的协作操作：' + operation);
         },
     });
     window.addEventListener('message', onMessage);
     const context = ctx();
     function listen(type, callback) { if (!type || !context.eventSource?.on) return; context.eventSource.on(type, callback); listeners.push(() => context.eventSource.removeListener(type, callback)); }
-    listen(context.eventTypes?.GENERATION_STARTED, () => { if (!queue.active) externalGeneration = true; });
-    for (const type of [context.eventTypes?.GENERATION_ENDED, context.eventTypes?.GENERATION_STOPPED]) listen(type, () => { externalGeneration = false; });
+    listen(context.eventTypes?.GENERATION_STARTED, () => { if (!queue.active) { externalGeneration = true; externalGenerationStartedAt = Date.now(); } });
+    for (const type of [context.eventTypes?.GENERATION_ENDED, context.eventTypes?.GENERATION_STOPPED]) listen(type, () => { externalGeneration = false; externalGenerationStartedAt = 0; });
+    renderFloatingBall();
+    window.addEventListener('resize', renderFloatingBall, { passive: true });
     const settingsContainer = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (settingsContainer && !document.getElementById('qingli-workshop-settings')) {
         const node = document.createElement('div'); node.id = 'qingli-workshop-settings'; node.className = 'extension_container';
@@ -311,6 +405,8 @@ export function onDisable() {
     close(); clearTimeout(readyTimer); rejectReady?.(new Error('扩展已停用'));
     for (const task of pending.values()) { clearTimeout(task.timer); task.reject(new Error('扩展已停用')); } pending.clear();
     window.removeEventListener('message', onMessage); listeners.splice(0).forEach(dispose => dispose());
+    window.removeEventListener('resize', renderFloatingBall);
+    floatingBall?.remove(); floatingBall = null;
     dialog?.remove(); dialog = frame = null;
     document.getElementById('qingli-workshop-settings')?.remove(); document.getElementById('qingli-workshop-menu')?.remove();
     delete globalThis.qingliWorkshopExtension; initialized = false;
