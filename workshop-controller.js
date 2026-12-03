@@ -8,6 +8,7 @@ export const TOOL_CATALOG=[
  ['tavern.chats','列出任意角色的聊天存档',{avatar:'角色 avatar'}],
  ['tavern.memory.read','读取角色指定存档的标准总结和接入的记忆提供器',{avatar:'角色 avatar',chatId:'明确的存档 ID；当前角色可留空'}],
  ['tavern.memory.import','读取聊天总结并保存到工坊资料库',{avatar:'角色 avatar',chatId:'存档 ID'}],
+ ['tavern.character.memory.import','读取指定角色存档里的柏宝书/酒馆总结/数据库状态并与角色卡分开保存',{avatar:'角色 avatar',chatId:'角色对应的记忆存档 ID'}],
  ['library.list','列出工坊资料库所有资料',{}],
  ['library.read','读取任意工坊资料全文',{id:'资料 ID'}],
  ['library.save','新建一份工坊资料',{title:'内容标题',type:'worldbook|character|user|npc|story|integrated|skill',content:'完整正文'}],
@@ -82,7 +83,32 @@ export async function execute(tool,args={}){
     throw new Error('未知工坊工具：'+tool);
 }
 
-function planJSON(raw){const source=text(raw).replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');const start=source.indexOf('{'),end=source.lastIndexOf('}');if(start<0||end<=start)throw new Error('助理工具规划未返回有效 JSON');return JSON.parse(source.slice(start,end+1));}
+function planJSON(raw){
+    const source=text(raw).replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
+    for(let start=source.indexOf('{');start>=0;start=source.indexOf('{',start+1)){
+        let depth=0,inString=false,escaped=false;
+        for(let index=start;index<source.length;index++){
+            const char=source[index];
+            if(inString){if(escaped)escaped=false;else if(char==='\\')escaped=true;else if(char==='"')inString=false;continue;}
+            if(char==='"'){inString=true;continue;}
+            if(char==='{')depth++;
+            else if(char==='}'&&--depth===0){
+                try{const value=JSON.parse(source.slice(start,index+1));if(value&&typeof value.tool==='string')return value;}catch{}
+                break;
+            }
+        }
+    }
+    throw new Error('没有解析出可执行的工具计划');
+}
+function worldbookFallback(request,steps){
+    const inventory=steps.find(step=>step.tool==='tavern.worldbooks')?.result;
+    if(!Array.isArray(inventory))return null;
+    const selected=inventory.find(book=>book.name&&request.includes(book.name));
+    if(selected&&/(读取|查看|导入|保存|读一下)/.test(request)&&!/(生成|创建|追加|挂载)/.test(request))return {tool:'tavern.worldbook.import',args:{name:selected.name}};
+    const names=inventory.map(book=>(book.global?'全局':'')+'《'+book.name+'》').join('、');
+    if(/(?:能不能|能否|可以|帮我|请|读取|查看|列出|有哪些|什么)/.test(request))return {tool:'done',args:{},reply:inventory.length?'可以，本咪已经读取酒馆书目。找到 '+inventory.length+' 本：'+names+'。告诉本咪要读哪一本，或直接说要依据它生成什么。':'本咪已读取酒馆书目，但当前没有找到可用世界书。请确认酒馆世界书已保存后刷新列表。'};
+    return null;
+}
 function compact(value){
     const copy=structuredClone(value);
     function walk(node){if(!node||typeof node!=='object')return;for(const key of Object.keys(node)){if(typeof node[key]==='string'&&node[key].length>30000)node[key]=node[key].slice(0,30000)+'\n[正文较长，可继续调用 library.read 读取或直接使用已保存资料 ID]';else walk(node[key]);}}
@@ -99,8 +125,16 @@ async function orchestrate(request){
             steps.push({tool:'tavern.worldbooks',args,ok:true,result});
         }
         for(let turn=0;turn<12;turn++){
-            const p=person(),prompt=['你是皊咪的真实工具执行规划器。只能选择给出的工具；每次执行一个步骤，再根据真实回执继续。','目标是完整完成用户要求的读取、保存、挂载、生成和导入链路，不得把“我会做”当作已完成。没有必要工具时返回 chat。完成后返回 done 和自然中文 reply。','只返回 JSON：{"tool":"工具名|done|chat","args":{},"reply":"最终回复"}。工具参数中的资料 ID、角色 avatar、chatId、世界书名都必须来自实际回执或用户明确指定。','酒馆世界书请求优先使用 tavern.worldbooks 和 tavern.worldbook.read/import；不要把酒馆书名拿去 library.list/library.read 搜索。已有世界书列表回执时，准确使用其中的 name/global 字段。','世界书不是所有回复的强制规则。仅在当前任务要求时读取；生成前先保存所需世界书、角色和记忆到资料库，把这些 libraryIds 显式交给 generator.run。使用其回执的新资料 ID 导入角色卡或追加世界书。','tavern.worldbook.append 只新增条目。没有明确目标世界书或角色/存档重名时，以 done 提出准确的澄清问题，不要随意选择。','可用生成器：'+JSON.stringify(GENERATORS),'工具：'+JSON.stringify(TOOL_CATALOG),'人格：'+text(p.persona),'长期记忆：'+text(p.memory)+'\n'+text(p.memorySummary),'近期聊天：'+log.filter(message=>!message.pending&&!message.stickerId).slice(-16).map(message=>message.role+'：'+text(message.text)).join('\n'),'工坊已挂载资料：'+referenceText(selectedItems(p.knowledgeIds||[])),'当前用户任务：'+request,'本次已执行的步骤与真实回执：'+JSON.stringify(compact(steps))].join('\n\n');
-            const plan=planJSON(await window.qingliV86.robustCallApi(prompt,{singleRequest:true,timeout:60000,temperature:.1}));
+            const p=person(),prompt=['你是皊咪的真实工具执行规划器。只能选择给出的工具；每次执行一个步骤，再根据真实回执继续。','目标是完整完成用户要求的读取、保存、挂载、生成和导入链路，不得把“我会做”当作已完成。没有必要工具时返回 chat。完成后返回 done 和自然中文 reply。','只返回 JSON：{"tool":"工具名|done|chat","args":{},"reply":"最终回复"}。工具参数中的资料 ID、角色 avatar、chatId、世界书名都必须来自实际回执或用户明确指定。','酒馆世界书请求优先使用 tavern.worldbooks 和 tavern.worldbook.read/import；不要把酒馆书名拿去 library.list/library.read 搜索。已有世界书列表回执时，准确使用其中的 name/global 字段。角色卡记忆请求先列出 tavern.chats，再使用 tavern.character.memory.import；记忆读取包含柏宝书的 chat_metadata.baibai_book 总结森林、message.extra.bbs_leaf 单楼摘要和当前聊天可用的柏宝书/数据库公开 API。','生成前先把所需世界书、角色卡和记忆保存到工坊资料库，再把回执中的 libraryId 显式交给 generator.run。世界书不是每轮强制规则，只有本轮任务要求时才读取。使用生成器回执中的新资料 ID 导出角色卡或追加世界书。','tavern.worldbook.append 只新增条目。没有明确目标世界书或角色/存档重名时，以 done 提出准确的澄清问题，不要随意选择。','可用生成器：'+JSON.stringify(GENERATORS),'工具：'+JSON.stringify(TOOL_CATALOG),'人格：'+text(p.persona),'长期记忆：'+text(p.memory)+'\n'+text(p.memorySummary),'近期聊天：'+log.filter(message=>!message.pending&&!message.stickerId).slice(-16).map(message=>message.role+'：'+text(message.text)).join('\n'),'工坊已挂载资料：'+referenceText(selectedItems(p.knowledgeIds||[])),'当前用户任务：'+request,'本次已执行的步骤与真实回执：'+JSON.stringify(compact(steps))].join('\n\n');
+            let plan;
+            try{plan=planJSON(await window.qingliV86.robustCallApi(prompt,{singleRequest:true,timeout:60000,temperature:.1}));}
+            catch(error){
+                plan=worldbookFallback(request,steps);
+                if(!plan){
+                    if(steps.length){pending.text='本咪已完成酒馆资料读取，但这一轮计划格式异常，尚未执行后续操作。你可以直接说出要读取的书名或要生成的内容。';delete pending.pending;pending.toolExecution={target:'tavern_workshop',status:'needs_clarification',steps,plannerError:error.message};return {messages:log.slice(log.indexOf(user)+1)};}
+                    log.splice(log.indexOf(user),2);return {fallback:true};
+                }
+            }
             if(plan.tool==='chat'&&!steps.length){log.splice(log.indexOf(user),2);return {fallback:true};}
             if(plan.tool==='done'||plan.tool==='chat'){
                 pending.text=text(plan.reply)||(steps.length?'任务已执行，结果已保存。':'请补充具体的世界书或角色名称。');
@@ -118,7 +152,7 @@ async function orchestrate(request){
     }catch(error){pending.text='本次处理未完成：'+error.message;delete pending.pending;pending.toolExecution={target:'tavern_workshop',status:'failed',steps};return {messages:[pending]};}
     finally{save();render();}
 }
-function needTools(request){return /酒馆|全局世界书|聊天总结|记忆数据|角色卡|挂载|新增条目|追加条目|(?:资料库|资料).{0,30}(?:生成器|生成)|(?:生成器|生成).{0,30}(?:资料库|资料)/i.test(request);}
+function needTools(request){return /酒馆|全局世界书|聊天总结|记忆|柏宝书|黑神话数据库|角色卡|挂载|新增条目|追加条目|(?:资料库|资料).{0,30}(?:生成器|生成)|(?:生成器|生成).{0,30}(?:资料库|资料)/i.test(request);}
 async function send(){
     if(busy)return;
     const input=q('assistantInput'),request=text(input?.value);

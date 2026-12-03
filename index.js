@@ -276,14 +276,17 @@ async function onMessage(event) {
     if (data.kind !== 'request' || typeof data.id !== 'string') return;
     try {
         if (data.method === 'launcher.get') {
-            post({ kind: 'response', id: data.id, ok: true, value: { enabled: !!settings().floatingBallEnabled } });
+            const presetName=ctx().getPresetManager?.().getSelectedPresetName?.()||ctx().presetName||'';
+            post({ kind: 'response', id: data.id, ok: true, value: { enabled: !!settings().floatingBallEnabled, usePreset: settings().usePreset, presetName } });
             return;
         }
         if (data.method === 'launcher.set') {
-            settings().floatingBallEnabled = !!data.payload?.enabled;
+            if (typeof data.payload?.enabled === 'boolean') settings().floatingBallEnabled = data.payload.enabled;
+            if (typeof data.payload?.usePreset === 'boolean') settings().usePreset = data.payload.usePreset;
             storeSettings();
             renderFloatingBall();
-            post({ kind: 'response', id: data.id, ok: true, value: { enabled: settings().floatingBallEnabled } });
+            const presetToggle=dialog?.querySelector('[data-use-preset]');if(presetToggle)presetToggle.checked=settings().usePreset;
+            post({ kind: 'response', id: data.id, ok: true, value: { enabled: !!settings().floatingBallEnabled, usePreset: settings().usePreset } });
             return;
         }
         if (data.method === 'tool') {
@@ -315,7 +318,7 @@ function buildDialog() {
       <header class="qw-header"><strong>清皊角色工坊</strong><select data-mode aria-label="文本模型连接"><option value="host">酒馆当前连接</option><option value="independent">工坊独立 API</option></select><button type="button" class="menu_button qw-assets-toggle" title="酒馆资料" aria-expanded="false"><i class="fa-solid fa-book"></i><span>酒馆资料</span></button><button type="button" class="menu_button" data-stop title="停止工坊生成" aria-label="停止工坊生成"><i class="fa-solid fa-stop"></i></button><button type="button" class="menu_button" data-close title="关闭工坊" aria-label="关闭工坊"><i class="fa-solid fa-xmark"></i></button></header>
       <section class="qw-assets" hidden>
         <details class="qw-connection-settings"><summary>独立 API 设置</summary><div class="qw-connection-grid"><label>API 地址<input data-independent-base type="url" placeholder="https://api.openai.com/v1"></label><label>API Key<input data-independent-key type="password" placeholder="sk-..."></label><label>模型<input data-independent-model placeholder="模型名称"></label></div><div class="qw-buttons"><button type="button" class="menu_button" data-save-independent>保存独立 API</button><button type="button" class="menu_button" data-test-independent>测试独立 API</button></div><small>选择“工坊独立 API”后使用这里的连接；酒馆当前连接模式不会覆盖这些设置。</small></details>
-        <div class="qw-context-options"><label><input type="checkbox" data-use-preset>读取酒馆当前预设</label><label><input type="checkbox" data-use-worldbooks>读取已启用的全局世界书</label><button type="button" class="menu_button" data-preview-context>查看读取内容</button></div>
+        <div class="qw-context-options"><label><input type="checkbox" data-use-worldbooks>读取已启用的全局世界书</label><button type="button" class="menu_button" data-preview-context>查看读取内容</button></div>
         <p data-context-summary class="qw-context-summary"></p>
         <details data-context-preview hidden><summary>预设与全局世界书正文</summary><pre></pre></details>
         <label class="qw-goal">角色 / NPC 生成要求<textarea data-generation-goal rows="2" placeholder="例如：生成这个世界的港口守卫，性格谨慎，有一段秘密"></textarea></label>
@@ -342,7 +345,7 @@ function buildDialog() {
     dialog.querySelector('[data-close]').onclick = close;
     dialog.querySelector('[data-stop]').onclick = () => { queue.cancelAll(); notify('已停止工坊生成'); };
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-    for (const [selector,key] of [['data-use-preset','usePreset'],['data-use-worldbooks','useWorldbooks']]) {
+    for (const [selector,key] of [['data-use-worldbooks','useWorldbooks']]) {
         const input = dialog.querySelector('[' + selector + ']'); input.checked = settings()[key];
         input.onchange = () => { settings()[key] = input.checked; storeSettings(); action(readContext); };
     }
