@@ -11,7 +11,7 @@ export async function renderConsole({ execute, launcher }) {
         <section data-panel="settings" class="qtc-panel" role="tabpanel"><div class="qtc-panel-heading"><div><h3>生成器设置</h3><p>控制酒馆当前预设是否用于工坊生成，以及皊咪快捷入口。</p></div></div><section class="qtc-setting-row"><div><b>酒馆当前预设</b><p data-preset-name>正在读取当前预设…</p><small>开启后，使用酒馆当前连接运行生成器时会带入启用的预设提示段。</small></div><label class="qtc-toggle"><input type="checkbox" data-use-preset><span>挂载为生成器预设</span></label></section><section class="qtc-setting-row"><div><b>皊咪悬浮球</b><p>显示可拖动的皊咪头像；点击后直接打开皊咪聊天。</p></div><label class="qtc-toggle"><input type="checkbox" data-floating-enabled><span>开启悬浮球</span></label></section><pre data-settings-output aria-live="polite">设置与酒馆同步。</pre></section>
       </main>`;
     document.body.append(root);
-    root.querySelector('[data-panel="read"] .qtc-panel-heading p').textContent='角色卡会建立创作项目并拆分素材；同批选择的世界书会挂载到这些项目。可为每位角色勾选并指定聊天记忆存档。重复导入保留工坊中的编辑。';
+    root.querySelector('[data-panel="read"] .qtc-panel-heading p').textContent='角色卡导入为创作项目，按整本世界书、全部开场白、全部正则归档。条目在书内编辑，可按需另存。可同时挂载外部世界书；重复导入保留已有修改。';
     root.querySelector('[data-save-selected]').textContent='导入所选资料 / 创建项目';
     root.querySelector('[data-panel="export"] .qtc-panel-heading p').textContent='角色卡只能选择项目组合包，并为每张上传封面；开场白、世界书与正则分别写入正确字段。导出世界书会保留条目设置。';
     const out=selector=>root.querySelector(selector),status=(selector,value)=>{const node=out(selector);if(node)node.textContent=typeof value==='string'?value:JSON.stringify(value,null,2);};
@@ -19,14 +19,6 @@ export async function renderConsole({ execute, launcher }) {
     const checked=selector=>[...root.querySelectorAll(selector+':checked')].map(input=>input.value);
     const readSummary=()=>status('[data-read-summary]',`已选择 ${checked('[data-book]').length} 本世界书、${checked('[data-character]').length} 张角色卡`);
     const librarySummary=()=>status('[data-export-summary]',`已选择 ${checked('[data-library-item]').length} 项资料`);
-    async function loadChatOptions(row){
-        const select=row.querySelector('[data-chat]'),avatar=row.dataset.avatar;
-        const chats=await execute('tavern.chats',{avatar});select.replaceChildren();
-        chats.forEach(chat=>select.add(new Option(`${chat.current?'当前聊天 · ':''}${chat.chatId} · ${chat.messages||0} 条消息`,chat.chatId)));
-        select.hidden=false;if(chats.length===1)select.value=chats[0].chatId;
-        row.querySelector('[data-memory-hint]').textContent=chats.length?'选择需要一并保存记忆的聊天存档。':'没有找到该角色的聊天存档。';
-        return chats;
-    }
     async function refreshHostLists(){
         const [books,characters]=await Promise.all([execute('tavern.worldbooks'),execute('tavern.characters')]);
         const bookList=out('[data-books-list]'),characterList=out('[data-characters-list]');bookList.replaceChildren();characterList.replaceChildren();
@@ -44,17 +36,7 @@ export async function renderConsole({ execute, launcher }) {
             const title=document.createElement('span');title.className='qtc-row-title';title.textContent=person.name;
             const avatar=document.createElement('small');avatar.className='qtc-row-meta';avatar.textContent=person.avatar;
             head.append(input,title,avatar);
-            const tools=document.createElement('div');tools.className='qtc-memory-tools';
-            const memoryLabel=document.createElement('label');memoryLabel.className='qtc-memory-check';
-            const memory=document.createElement('input');memory.type='checkbox';memory.dataset.memory='true';memory.disabled=true;
-            const memoryText=document.createElement('span');memoryText.textContent='同时保存角色记忆';memoryLabel.append(memory,memoryText);
-            const choose=document.createElement('button');choose.type='button';choose.className='qtc-text-button';choose.textContent='选聊天存档';choose.disabled=true;
-            const chat=document.createElement('select');chat.dataset.chat='true';chat.hidden=true;chat.setAttribute('aria-label',person.name+'的记忆存档');
-            const hint=document.createElement('small');hint.dataset.memoryHint='true';hint.className='qtc-memory-hint';hint.textContent='';
-            tools.append(memoryLabel,choose,chat,hint);row.append(head,tools);characterList.append(row);
-            input.onchange=()=>{memory.disabled=!input.checked;choose.disabled=!input.checked||!memory.checked;if(!input.checked){memory.checked=false;chat.hidden=true;hint.textContent='';}readSummary();};
-            memory.onchange=async()=>{choose.disabled=!memory.checked;if(memory.checked){hint.textContent='正在读取聊天存档…';try{const chats=await loadChatOptions(row);if(!chats.length)status('[data-read-output]',person.name+'：没有可读取的聊天存档记忆。');}catch(error){hint.textContent='聊天存档读取失败：'+error.message;}}else{chat.hidden=true;hint.textContent='';}readSummary();};
-            choose.onclick=async()=>{choose.disabled=true;hint.textContent='正在读取聊天存档…';try{const chats=await loadChatOptions(row);if(!chats.length)hint.textContent='没有找到聊天存档。';}catch(error){hint.textContent='聊天存档读取失败：'+error.message;}finally{choose.disabled=false;}};
+            row.append(head);characterList.append(row);
         }
         out('[data-book-count]').textContent=books.length+' 本';out('[data-character-count]').textContent=characters.length+' 张';readSummary();
         return {books:books.length,characters:characters.length};
@@ -74,11 +56,6 @@ export async function renderConsole({ execute, launcher }) {
         for(const row of rows){
             const avatar=row.querySelector('[data-character]').value,name=row.querySelector('.qtc-row-title').textContent;
             try{const result=await execute('tavern.character.import',{avatar});results.push({title:name+' · 创作项目',result});if(books.length)await execute('project.mount',{projectId:result.projectId,libraryIds:books});}catch(error){results.push({title:name+' · 创作项目',error:error.message});continue;}
-            if(!row.querySelector('[data-memory]').checked)continue;
-            let chatId=row.querySelector('[data-chat]').value;
-            if(!chatId){try{const chats=await loadChatOptions(row);if(chats.length===1)chatId=chats[0].chatId;}catch(error){results.push({title:name+' · 记忆',error:error.message});continue;}}
-            if(!chatId){results.push({title:name+' · 记忆',error:'请选择要一起保存记忆的聊天存档'});continue;}
-            try{results.push({title:name+' · 记忆',result:await execute('tavern.character.memory.import',{avatar,chatId})});}catch(error){results.push({title:name+' · 记忆',error:error.message});}
         }
         const succeeded=results.filter(item=>item.result).length,failed=results.length-succeeded;
         await refreshLibrary();

@@ -51,6 +51,7 @@
     return people.map((person,index)=>({comment:person.name,content:content.slice(index===0?0:person.start,people[index+1]?.start??content.length)}));
   }
   function entriesFor(item) {
+    if(item.worldbookEntry)return [normalizeEntry({...clone(item.worldbookEntry),content:body(item)},0)];
     let json = parse(body(item));if(json?.schema==='qingli.project-package/v1')json=json.card;
     const book = json?.data?.character_book || json?.character_book || json;
     if (book?.entries && typeof book.entries === 'object') return Object.values(book.entries).map(normalizeEntry);
@@ -72,7 +73,8 @@
   function buildBook(items, name) {
     const entries = items.flatMap(entriesFor).map(normalizeEntry);
     if (!entries.length) throw new Error('所选资料没有可导出的正文');
-    return {name:name || '工坊世界书',entries:Object.fromEntries(entries.map((entry,index)=>[index,entry]))};
+    const original=items.length===1?parse(body(items[0])):null;
+    return {...(original?.entries?clone(original):{}),name:name || original?.name || '工坊世界书',entries:Object.fromEntries(entries.map((entry,index)=>[index,entry]))};
   }
   function embeddedEntry(entry,index) {
     return {id:index,keys:clone(entry.key),secondary_keys:clone(entry.keysecondary),comment:entry.comment,content:entry.content,
@@ -85,7 +87,7 @@
   }
   function buildCard(main, extras, options = {}) {
     if(type(main)!=='projectpack')throw new Error('角色卡只能从项目组合包导出。请先在创作中心融合项目或导入角色卡。');
-    const payload=parse(body(main));
+    const payload=window.qingliCardData?.packageData(main)||parse(body(main));
     if(payload?.schema!=='qingli.project-package/v1'||!payload.card?.data)throw new Error('项目组合包结构不完整');
     const result=clone(payload.card),cardData=result.data;
     for(const key of ['name','personality','scenario','first_mes','mes_example','creator_notes'])if(options[key]!==undefined)cardData[key]=text(options[key]);

@@ -70,6 +70,6 @@
     rows.forEach(item=>{const category=labels[item.type]||item.type||'其他';if(!groups.has(category))groups.set(category,[]);groups.get(category).push(item)});
     return '<details class="libraryDirectory"><summary>目录索引 · '+rows.length+' 份资料</summary><div class="libraryDirectoryScroll">'+[...groups].map(([label,items])=>'<details><summary>'+esc(label)+' · '+items.length+'</summary>'+items.slice().sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')).map(item=>'<button type="button" onclick="qingliOpenLibraryDocument(\''+esc(item.id)+'\')"><b>'+esc(item.title)+'</b><small>'+esc(item.updatedAt?new Date(item.updatedAt).toLocaleDateString():'')+'</small></button>').join('')+'</details>').join('')+'</div></details>';
   };
-  window.qingliOpenLibraryDocument=(id,edit=false)=>{const item=(window.state?.library||[]).find(item=>item.id===id);if(!item)return window.toast?.('这份资料已删除或尚未加载，无法打开。');if(typeof window.libraryDialog==='function')window.libraryDialog(id,edit)};
+  window.qingliOpenLibraryDocument=(id,edit=false)=>{id=window.qingliCardLibrary?.resolveId(id)||id;const item=(window.state?.library||[]).find(item=>item.id===id);if(!item)return window.toast?.('这份资料已删除或尚未加载，无法打开。');if(window.qingliCardLibrary?.open(id))return;if(typeof window.libraryDialog==='function')window.libraryDialog(id,edit)};
   window.qingliLibrarySearch={search,present,subject,index};
 })();

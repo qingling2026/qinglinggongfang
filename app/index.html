@@ -2873,9 +2873,23 @@ function setLibraryFilter(type){
 }
 window.setLibraryFilter=setLibraryFilter;
 function libraryDialog(id,editing=false){const it=state.library.find(x=>x.id===id);if(!it)return;document.querySelectorAll('.libraryViewer').forEach(node=>node.remove());const box=document.createElement('section');box.className='libraryViewer';box.innerHTML=`<div class="libraryViewerPanel"><header><div><small>${escapeHtml(typeName(it.type))}</small><h3>${escapeHtml(it.title||'未命名资料')}</h3></div><button aria-label="关闭">×</button></header><main>${editing?`<label>标题</label><input id="libraryEditTitle" value="${escapeHtml(it.title||'')}"><label>正文</label><textarea id="libraryEditContent">${escapeHtml(it.fullContent||it.content||'')}</textarea>`:`<pre>${escapeHtml(it.fullContent||it.content||it.summary||'（暂无正文）')}</pre>`}</main><footer>${editing?`<button onclick="saveLibraryItemEdit('${id}')">保存修改</button>`:`<button onclick="editLibraryItem('${id}')">编辑</button><button onclick="exportItem('${id}','txt')">导出 TXT</button>`}<button class="soft" onclick="this.closest('.libraryViewer').remove()">关闭</button></footer></div>`;box.addEventListener('click',event=>{if(event.target===box||event.target.closest('header>button'))box.remove()});document.body.appendChild(box)}
-function viewItem(id){libraryDialog(id,false)}
-function editLibraryItem(id){libraryDialog(id,true)}
-async function saveLibraryItemEdit(id){const it=state.library.find(item=>item.id===id),titleValue=$('libraryEditTitle')?.value.trim(),contentValue=$('libraryEditContent')?.value;if(!it||!titleValue)return toast('标题不能为空');const previous={title:it.title,fullContent:it.fullContent,summary:it.summary,updatedAt:it.updatedAt};it.title=titleValue;it.fullContent=contentValue;it.summary=summarize(contentValue,280);it.updatedAt=new Date().toISOString();try{saveState();await window.qingliLibraryPersistenceV26?.persistLibrary?.(id);const saved=await window.qingliLibraryPersistenceV26?.getAll?.()||[];const check=saved.find(item=>item.id===id);if(!check||String(check.fullContent||'')!==String(contentValue||''))throw new Error('保存回读不一致');document.querySelector('.libraryViewer')?.remove();if(state.currentApp==='assistant')window.qingliV92AssistantChatStudio?.render();else renderLibrary();toast('资料已保存')}catch(error){Object.assign(it,previous);saveState();toast('保存失败：'+error.message)}}
+function viewItem(id){if(!window.qingliCardLibrary?.open(id))libraryDialog(id,false)}
+function editLibraryItem(id){if(!window.qingliCardLibrary?.open(id))libraryDialog(id,true)}
+async function saveLibraryItemEdit(id){
+  const it=state.library.find(item=>item.id===id),titleValue=$('libraryEditTitle')?.value.trim(),contentValue=$('libraryEditContent')?.value;
+  if(!it||!titleValue)return toast('标题不能为空');
+  const previous={title:it.title,fullContent:it.fullContent,summary:it.summary,updatedAt:it.updatedAt};
+  Object.assign(it,{title:titleValue,fullContent:contentValue,summary:summarize(contentValue,280),updatedAt:new Date().toISOString()});
+  try{
+    if(window.qingliCardLibrary)await window.qingliCardLibrary.persist(it);
+    else{saveState();await window.qingliLibraryPersistenceV26?.persistLibrary?.(id)}
+    const saved=await window.qingliLibraryPersistenceV26?.getAll?.()||[],check=saved.find(item=>item.id===id);
+    if(!check||String(check.fullContent||'')!==String(contentValue||''))throw new Error('保存回读不一致');
+    document.querySelector('.libraryViewer')?.remove();
+    if(state.currentApp==='assistant')window.qingliV92AssistantChatStudio?.render();else if(state.currentApp==='creation')window.qingliProjects?.render();else renderLibrary();
+    toast('资料已保存');
+  }catch(error){Object.assign(it,previous);saveState();await window.qingliLibraryPersistenceV26?.persistLibrary?.(id);toast('保存失败：'+error.message)}
+}
 function restoreItem(id){const it=state.library.find(x=>x.id===id); if(it?.snapshot) restoreCurrentState(it.snapshot); else toast('这条资料没有可恢复快照')}
 function deleteItem(id){if(confirm('确定删除？')){state.library=state.library.filter(x=>x.id!==id);saveState();renderLibrary();}}
 function safeFileTitle(name){return (name||'本地导入资料').replace(/\.(json|md|txt|docx?|html?)$/i,'')}
@@ -21420,6 +21434,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
 <script src="tavern-export.js"></script>
 <script src="card-data.js"></script>
 <script src="project-state.js"></script>
+<script src="card-library.js"></script>
 <script src="generator-runtime.js"></script>
 <script src="project-workbench.js"></script>
 <script src="../bridge.js"></script>

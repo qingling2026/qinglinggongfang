@@ -38,16 +38,10 @@
   }
   function parts(value){
     const original=card(value),d=original.data,rows=[];
-    const add=(category,name,content,metadata={})=>{if(text(content).trim())rows.push({category,name,content:text(content),...metadata})};
-    add('character',d.name,[['角色描述',d.description],['性格',d.personality],['场景',d.scenario],['示例对话',d.mes_example]].filter(([,body])=>text(body).trim()).map(([label,body])=>'## '+label+'\n'+body).join('\n\n'),{cardFields:{description:d.description,personality:d.personality,scenario:d.scenario,mes_example:d.mes_example}});
-    add('greeting',d.name+'-默认开场白',d.first_mes,{greetingIndex:0});
-    d.alternate_greetings.forEach((g,index)=>add('greeting',d.name+'-备选开场白'+(index+1),g,{greetingIndex:index+1}));
-    Object.values(d.character_book?.entries||{}).forEach((entry,index)=>{
-      const name=text(entry.comment||entry.name||(entry.keys||entry.key||[]).join('、')||'世界书条目'+(index+1));
-      const category=/^(?:NPC|配角|路人)[\s:：|｜-]/i.test(name)?'npc':/^(?:角色|人物)[\s:：|｜-]/.test(name)?'character':'worldbook';
-      add(category,name,entry.content,{worldbookEntry:clone(entry),entryIndex:index});
-    });
-    const scripts=d.extensions.regex_scripts;if(Array.isArray(scripts))scripts.forEach((script,index)=>add('regex',script.scriptName||d.name+'-正则'+(index+1),JSON.stringify(script,null,2),{regexScript:clone(script),regexIndex:index}));
+    const add=(category,name,value,metadata={})=>rows.push({category,name,content:JSON.stringify(value,null,2),groupedCardMaterial:true,...metadata});
+    add('worldbook',d.character_book?.name||'完整世界书',d.character_book||{name:d.name+'-世界书',entries:[]},{cardFields:Object.fromEntries(['description','personality','scenario','mes_example'].filter(key=>key in d).map(key=>[key,d[key]]))});
+    add('greeting','全部开场白',{schema:'qingli.greetings/v1',first_mes:d.first_mes,alternate_greetings:d.alternate_greetings});
+    add('regex','全部正则',Array.isArray(d.extensions.regex_scripts)?d.extensions.regex_scripts:[]);
     return rows;
   }
   function memory(source){
@@ -66,6 +60,17 @@
     }
     return {content:summaries.map(row=>'【'+row.label+'】\n'+row.content).join('\n\n'),sources:[...new Set(summaries.map(row=>row.label))],raw:source};
   }
-  function packageData(item){const data=typeof item.fullContent==='string'?JSON.parse(item.fullContent):item; if(data.schema!=='qingli.project-package/v1')throw Error('请选择项目组合包');return {...data,card:card(data.card)}}
+  function packageData(item){
+    const data=typeof item.fullContent==='string'?JSON.parse(item.fullContent):item;if(data.schema!=='qingli.project-package/v1')throw Error('请选择项目组合包');
+    const result={...data,card:card(data.card)};
+    if(data.imported&&data.materialGroups){
+      const find=key=>(window.state?.library||[]).find(row=>row.id===data.materialGroups[key]);
+      const book=find('worldbook'),greeting=find('greeting'),regex=find('regex');
+      if(book){const parsed=JSON.parse(book.fullContent);if(!parsed.entries||typeof parsed.entries!=='object')throw Error('世界书条目格式不完整');result.card.data.character_book=parsed;if(book.cardFields)Object.assign(result.card.data,clone(book.cardFields))}
+      if(greeting){const parsed=JSON.parse(greeting.fullContent);if(parsed.schema!=='qingli.greetings/v1'||!Array.isArray(parsed.alternate_greetings))throw Error('开场白格式不完整');result.card.data.first_mes=text(parsed.first_mes);result.card.data.alternate_greetings=clone(parsed.alternate_greetings)}
+      if(regex){const parsed=JSON.parse(regex.fullContent);if(!Array.isArray(parsed))throw Error('正则应为数组');result.card.data.extensions.regex_scripts=parsed}
+    }
+    return result;
+  }
   window.qingliCardData={card,readPng,parts,memory,packageData};
 })();

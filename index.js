@@ -217,16 +217,6 @@ async function importWorld() {
     notify(result.added ? '已复制到工坊资料库：' + name : '这本世界书已导入，未覆盖工坊中的编辑');
     await refreshAssets();
 }
-async function importChat() {
-    const context = ctx();
-    if (!context.chat?.length) throw new Error('当前酒馆会话没有消息');
-    const text = context.chat.filter(message => !message.is_system).slice(-40).map(message => (message.name || (message.is_user ? '用户' : '角色')) + '：' + (message.mes || '')).join('\n\n');
-    const title = (context.name2 || '当前会话') + ' · 近期聊天';
-    const result = await call('import', { items: [{ id: sourceId('chat', (context.chatId || title) + '-' + crypto.randomUUID()), type: 'integrated', title, fullContent: text, sourceApp: 'SillyTavern' }] });
-    notify('已复制最近 40 条非系统消息到工坊资料库');
-    await refreshAssets();
-    return result;
-}
 async function exportAsset(kind) {
     if (queue.active || externalGeneration) throw new Error('请先等待当前生成完成');
     const id = dialog.querySelector('[data-library]').value;
@@ -333,7 +323,7 @@ function buildDialog() {
         <div class="qw-asset-row"><label>酒馆世界书<select data-worlds aria-label="酒馆世界书"></select></label><button type="button" class="menu_button" data-import-world>复制到工坊</button></div>
         <div class="qw-asset-row"><label>工坊资料<select data-library aria-label="工坊资料"></select></label><div class="qw-buttons"><button type="button" class="menu_button" data-export-character>新建酒馆角色卡</button><button type="button" class="menu_button" data-export-world>新建酒馆世界书</button></div></div>
         <label>导出角色卡的封面图片（必填）<input type="file" accept="image/*" data-character-cover></label><small>只有项目组合包可导出角色卡，开场白、世界书和正则会按各自字段写入。</small>
-        <div class="qw-buttons"><button type="button" class="menu_button" data-refresh><i class="fa-solid fa-rotate"></i> 刷新资料</button><button type="button" class="menu_button" data-import-chat>复制近期聊天</button></div>
+        <div class="qw-buttons"><button type="button" class="menu_button" data-refresh><i class="fa-solid fa-rotate"></i> 刷新资料</button></div>
       </section>
       <iframe class="qw-frame" title="清皊角色工坊" allow="clipboard-read; clipboard-write"></iframe>
       <footer class="qw-status" data-status role="status">正在加载工坊…</footer>
@@ -356,7 +346,7 @@ function buildDialog() {
         const input = dialog.querySelector('[' + selector + ']'); input.checked = settings()[key];
         input.onchange = () => { settings()[key] = input.checked; storeSettings(); action(readContext); };
     }
-    const actions = { 'import-character': importCharacter, 'import-world': importWorld, 'import-chat': importChat, refresh: refreshAssets, 'export-character': () => exportAsset('character'), 'export-world': () => exportAsset('worldbook'), 'preview-context': previewContext, 'generate-character': () => generateFromWorld('character'), 'generate-npc': () => generateFromWorld('npc') };
+    const actions = { 'import-character': importCharacter, 'import-world': importWorld, refresh: refreshAssets, 'export-character': () => exportAsset('character'), 'export-world': () => exportAsset('worldbook'), 'preview-context': previewContext, 'generate-character': () => generateFromWorld('character'), 'generate-npc': () => generateFromWorld('npc') };
     for (const [name, callback] of Object.entries(actions)) dialog.querySelector('[data-' + name + ']').onclick = event => action(callback, event.currentTarget);
     dialog.querySelector('.qw-assets-toggle').onclick = event => {
         const panel = dialog.querySelector('.qw-assets'); panel.hidden = !panel.hidden;
@@ -402,7 +392,7 @@ export function onEnable() {
     const settingsContainer = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (settingsContainer && !document.getElementById('qingli-workshop-settings')) {
         const node = document.createElement('div'); node.id = 'qingli-workshop-settings'; node.className = 'extension_container';
-        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.0 · 工坊 8.9.1</small></div></div>';
+        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.1 · 工坊 8.9.2</small></div></div>';
         node.querySelector('button').onclick = open; settingsContainer.appendChild(node);
     }
     const menu = document.getElementById('extensionsMenu');

@@ -22,13 +22,7 @@ export async function importWorldbook(item){
     if(!book){book={...structuredClone(item),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};library().unshift(book);added++;}
     let parsed;try{parsed=JSON.parse(book.fullContent);}catch{await persist(book);return {added,libraryId:book.id,entryIds:[],status:added?'saved':'existing',note:'保留已有工坊正文，未用酒馆内容覆盖'};}
     if(!parsed.entries||typeof parsed.entries!=='object')throw Error('世界书缺少 entries，原始资料已保留');
-    const entryIds=[];
-    for(const [key,entry]of Object.entries(parsed.entries)){
-        if(!entry||typeof entry.content!=='string')continue;
-        const entryId=book.id+'::entry::'+key;entryIds.push(entryId);if(library().some(row=>row.id===entryId))continue;
-        library().push({id:entryId,type:'worldbook',title:book.title+'-'+(entry.comment||entry.name||'条目 '+key),fullContent:entry.content,summary:entry.content.slice(0,160),worldbookEntry:structuredClone(entry),sourceBookId:book.id,stSource:{kind:'worldbook-entry',name:item.stSource?.name||parsed.name,entryKey:key},sourceApp:'SillyTavern 世界书条目',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});added++;
-    }
-    await persist(book);return {added,libraryId:book.id,title:book.title,entryIds,entries:entryIds.length,status:added?'saved':'existing'};
+    await persist(book);return {added,libraryId:book.id,title:book.title,entries:Object.values(parsed.entries).length,status:added?'saved':'existing'};
 }
 export async function linkMemory(item){
     if(item.stSource?.kind!=='memory'||!item.stSource.avatar)return [];
@@ -41,7 +35,9 @@ export async function linkMemory(item){
         data.character_book||={name:project.name+'-世界书',entries:[]};
         const entries=Object.values(data.character_book.entries||{}),at=entries.findIndex(row=>row.extensions?.qingli_memory_library_id===item.id);
         if(at>=0)entries[at]={...entries[at],content:item.fullContent};else entries.push({...entry,id:entries.length});
-        data.character_book.entries=entries;payload.materialIds=[...project.materialIds];pack.fullContent=JSON.stringify(payload,null,2);pack.updatedAt=new Date().toISOString();await persist(pack);linked.push(project.id);
+        data.character_book.entries=entries;
+        const book=library().find(row=>row.id===payload.materialGroups?.worldbook);if(book){book.fullContent=JSON.stringify(data.character_book,null,2);book.updatedAt=new Date().toISOString()}
+        payload.materialIds=[...project.materialIds];pack.fullContent=JSON.stringify(payload,null,2);pack.updatedAt=new Date().toISOString();await persist(pack);linked.push(project.id);
     }
     return linked;
 }
