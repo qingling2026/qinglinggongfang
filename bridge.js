@@ -10,6 +10,7 @@
     let mode = 'host';
     let independent = null;
     let connected = false;
+    const projectTools=import('./tavern-projects.js');
     function post(data) { parent.postMessage({ channel: CHANNEL, token, ...data }, location.origin); }
     function request(method, payload, signal) {
         if (signal?.aborted) return Promise.reject(new DOMException('已取消', 'AbortError'));
@@ -107,23 +108,27 @@
             for (const entry of payload.items) {
                 if (!entry || !entry.id || !entry.title || typeof entry.fullContent !== 'string') continue;
                 if (library.some(item => item.id === entry.id)) continue;
-                library.unshift({ ...entry, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); added++;
+                library.unshift({ ...entry,type:entry.stSource?.kind==='memory'?'memory':entry.type,createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); added++;
             }
             await window.qingliLibraryPersistenceV26?.putAll?.(library);
+            for(const entry of payload.items){const current=library.find(item=>item.id===entry.id);if(current)await(await projectTools).linkMemory(current);}
             window.saveState?.();
             if (document.getElementById('libraryScreen')?.classList.contains('active')) window.renderLibrary?.();
             return { added };
         },
+        async importCharacterProject(payload){return (await projectTools).importCharacterProject(payload.item);},
+        async importWorldbook(payload){return (await projectTools).importWorldbook(payload.item);},
+        async setCharacterCover(payload){return (await projectTools).setCover(payload.id,payload.dataUrl);},
         async libraryRead(payload) {
             const item = (window.state?.library || []).find(entry => entry.id === payload.id);
             if (!item) throw new Error('没有找到指定资料');
             return { id: item.id, title: item.title, type: item.type, fullContent: String(item.fullContent || item.content || item.summary || '') };
         },
         openAssistant() { window.qx2OpenChat?.('default'); return { opened: true }; },
-        export(payload) {
+        async export(payload) {
             const item = (window.state.library || []).find(entry => entry.id === payload.id);
             if (!item) throw new Error('未找到所选资料');
-            if (payload.kind === 'character') return window.qingliTavern.buildCard(item, []);
+            if (payload.kind === 'character') return (await projectTools).exportCharacter(item.id);
             return window.qingliTavern.buildBook([item], item.title);
         },
     };
@@ -139,7 +144,7 @@
         } catch (error) { post({ kind: 'response', id: data.id, ok: false, error: { message: error.message } }); }
     });
     const ready = async () => {
-        if (window.qingliWaitForState && !window.__qingliStateHydrated) await window.qingliWaitForState();
+        if (window.qingliWaitForState) await window.qingliWaitForState();
         window.closeAnnouncement?.();
         document.body.classList.add('qingliSillyTavern');
         const controller = await import('./workshop-controller.js');

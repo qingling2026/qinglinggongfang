@@ -202,8 +202,8 @@ async function importCharacter() {
     const item = { id: sourceId('character', person.avatar || title), type: 'character', title,
         sourceApp: 'SillyTavern', fullContent: JSON.stringify({ spec: 'chara_card_v2', spec_version: '2.0', data }, null, 2),
         summary: data.description || person.description || '', stSource: { kind: 'character', avatar: person.avatar } };
-    const result = await call('import', { items: [item] });
-    notify(result.added ? '已复制到工坊资料库：' + title : '这张角色卡已导入，未覆盖工坊中的编辑');
+    const result = await call('importCharacterProject', { item });
+    notify(result.added ? '已导入为创作项目：' + title : '该角色已有创作项目，已保留工坊中的编辑');
     await refreshAssets();
 }
 async function importWorld() {
@@ -212,8 +212,8 @@ async function importWorld() {
     const source = await worldModule();
     const book = await source.loadWorldInfo(name);
     if (!book?.entries) throw new Error('未读取到世界书内容');
-    const result = await call('import', { items: [{ id: sourceId('worldbook', name), type: 'worldbook', title: name,
-        sourceApp: 'SillyTavern', fullContent: JSON.stringify({ ...structuredClone(book), name }, null, 2), summary: '来自酒馆的世界书', stSource: { kind: 'worldbook', name } }] });
+    const result = await call('importWorldbook', { item: { id: sourceId('worldbook', name), type: 'worldbook', title: name,
+        sourceApp: 'SillyTavern', fullContent: JSON.stringify({ ...structuredClone(book), name }, null, 2), summary: '来自酒馆的世界书', stSource: { kind: 'worldbook', name } } });
     notify(result.added ? '已复制到工坊资料库：' + name : '这本世界书已导入，未覆盖工坊中的编辑');
     await refreshAssets();
 }
@@ -232,11 +232,17 @@ async function exportAsset(kind) {
     const id = dialog.querySelector('[data-library]').value;
     if (!id) throw new Error('请先选择工坊资料');
     if (!globalThis.confirm('将这份工坊资料新建为酒馆' + (kind === 'character' ? '角色卡' : '世界书') + '？现有资料会保留。')) return;
-    const data = await call('export', { id, kind });
+    if(kind==='character'){
+        const file=dialog.querySelector('[data-character-cover]').files[0];if(!file)throw new Error('请先上传角色卡封面图片');
+        const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+        await call('setCharacterCover',{id,dataUrl});
+    }
+    const exported = await call('export', { id, kind });
+    const data=kind==='character'?exported.card:exported;
     if (kind === 'character') {
         const form = new FormData();
-        form.append('avatar', new File([JSON.stringify(data)], 'qingli-character.json', { type: 'application/json' }));
-        form.append('file_type', 'json'); form.append('user_name', ctx().name1 || 'User');
+        form.append('avatar', new File([await(await fetch(exported.png)).blob()], 'qingli-character.png', { type: 'image/png' }));
+        form.append('file_type', 'png'); form.append('user_name', ctx().name1 || 'User');
         const response = await fetch('/api/characters/import', { method: 'POST', headers: headers(false), body: form });
         if (!response.ok) throw new Error('酒馆角色卡导入失败：' + response.status);
         const result = await response.json();
@@ -323,9 +329,10 @@ function buildDialog() {
         <details data-context-preview hidden><summary>预设与全局世界书正文</summary><pre></pre></details>
         <label class="qw-goal">角色 / NPC 生成要求<textarea data-generation-goal rows="2" placeholder="例如：生成这个世界的港口守卫，性格谨慎，有一段秘密"></textarea></label>
         <div class="qw-buttons qw-generator-buttons"><button type="button" class="menu_button" data-generate-character>填入角色生成器</button><button type="button" class="menu_button" data-generate-npc>填入 NPC 生成器</button></div>
-        <div class="qw-asset-row"><label>酒馆角色卡 <small data-character-count></small><select data-characters aria-label="酒馆角色卡"></select></label><button type="button" class="menu_button" data-import-character>复制到工坊</button></div>
+        <div class="qw-asset-row"><label>酒馆角色卡 <small data-character-count></small><select data-characters aria-label="酒馆角色卡"></select></label><button type="button" class="menu_button" data-import-character>导入为创作项目</button></div>
         <div class="qw-asset-row"><label>酒馆世界书<select data-worlds aria-label="酒馆世界书"></select></label><button type="button" class="menu_button" data-import-world>复制到工坊</button></div>
         <div class="qw-asset-row"><label>工坊资料<select data-library aria-label="工坊资料"></select></label><div class="qw-buttons"><button type="button" class="menu_button" data-export-character>新建酒馆角色卡</button><button type="button" class="menu_button" data-export-world>新建酒馆世界书</button></div></div>
+        <label>导出角色卡的封面图片（必填）<input type="file" accept="image/*" data-character-cover></label><small>只有项目组合包可导出角色卡，开场白、世界书和正则会按各自字段写入。</small>
         <div class="qw-buttons"><button type="button" class="menu_button" data-refresh><i class="fa-solid fa-rotate"></i> 刷新资料</button><button type="button" class="menu_button" data-import-chat>复制近期聊天</button></div>
       </section>
       <iframe class="qw-frame" title="清皊角色工坊" allow="clipboard-read; clipboard-write"></iframe>
@@ -378,6 +385,7 @@ export function onEnable() {
         context: ctx,
         worldModule,
         app: async (operation, payload = {}) => {
+            if (operation === 'importCharacterProject' || operation === 'importWorldbook') return call(operation,payload);
             if (operation === 'import') return call('import', payload);
             if (operation === 'export') return call('export', payload);
             if (operation === 'library.read') return call('libraryRead', payload);
@@ -394,7 +402,7 @@ export function onEnable() {
     const settingsContainer = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (settingsContainer && !document.getElementById('qingli-workshop-settings')) {
         const node = document.createElement('div'); node.id = 'qingli-workshop-settings'; node.className = 'extension_container';
-        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.1.0 · 工坊 8.8.43</small></div></div>';
+        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.0 · 工坊 8.9.1</small></div></div>';
         node.querySelector('button').onclick = open; settingsContainer.appendChild(node);
     }
     const menu = document.getElementById('extensionsMenu');

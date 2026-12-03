@@ -51,7 +51,8 @@
     return people.map((person,index)=>({comment:person.name,content:content.slice(index===0?0:person.start,people[index+1]?.start??content.length)}));
   }
   function entriesFor(item) {
-    const json = parse(body(item)), book = json?.data?.character_book || json?.character_book || json;
+    let json = parse(body(item));if(json?.schema==='qingli.project-package/v1')json=json.card;
+    const book = json?.data?.character_book || json?.character_book || json;
     if (book?.entries && typeof book.entries === 'object') return Object.values(book.entries).map(normalizeEntry);
     // Both standalone and embedded books use these same lossless section boundaries.
     const content = body(item);
@@ -83,19 +84,15 @@
         role:entry.role??0,scan_depth:entry.scanDepth??null}};
   }
   function buildCard(main, extras, options = {}) {
-    if (!main || !body(main).trim()) throw new Error('请选择有正文的主角色资料');
-    const json = parse(body(main)), source = json?.spec?.startsWith('chara_card_') ? json.data : null;
-    const data = {name:title(main),description:body(main),personality:'',scenario:'',first_mes:'',mes_example:'',creator_notes:'',system_prompt:'',
-      post_history_instructions:'',alternate_greetings:[],tags:[],creator:'',character_version:'1.0',extensions:{},...clone(source||{})};
-    for (const key of ['name','personality','scenario','first_mes','mes_example','creator_notes']) if (options[key] !== undefined) data[key] = text(options[key]);
-    if (!data.name.trim()) throw new Error('请填写角色卡名称');
-    const existing = (data.character_book?.entries || []).map(normalizeEntry);
-    const primary=existing.some(entry=>entry.comment===data.name||entry.content===data.description)?[]:[normalizeEntry({comment:data.name,content:data.description,key:[data.name],constant:false,order:90,position:1},0)];
-    const added = [...primary,...extras.filter(item=>item.id!==main.id).flatMap(entriesFor)];
-    const entries = [...existing,...added].map(normalizeEntry).map(embeddedEntry);
-    if(entries.length) data.character_book = {...clone(data.character_book||{}),name:data.name+' · 世界书',entries};
-    return {spec:'chara_card_v3',spec_version:'3.0',data,name:data.name,description:data.description,personality:data.personality,scenario:data.scenario,
-      first_mes:data.first_mes,mes_example:data.mes_example,creatorcomment:data.creator_notes,tags:data.tags,create_date:new Date().toISOString()};
+    if(type(main)!=='projectpack')throw new Error('角色卡只能从项目组合包导出。请先在创作中心融合项目或导入角色卡。');
+    const payload=parse(body(main));
+    if(payload?.schema!=='qingli.project-package/v1'||!payload.card?.data)throw new Error('项目组合包结构不完整');
+    const result=clone(payload.card),cardData=result.data;
+    for(const key of ['name','personality','scenario','first_mes','mes_example','creator_notes'])if(options[key]!==undefined)cardData[key]=text(options[key]);
+    if(!cardData.name?.trim())throw new Error('请填写角色卡名称');
+    if(extras.length){const prior=Object.values(cardData.character_book?.entries||{}),added=extras.flatMap(entriesFor).map(embeddedEntry);cardData.character_book={...(cardData.character_book||{}),entries:[...prior,...added].map((e,index)=>({...e,id:index}))}}
+    for(const key of ['name','description','personality','scenario','first_mes','mes_example'])if(key in result)result[key]=cardData[key]||'';
+    return result;
   }
   const base64 = bytes => {let out='';for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(out)};
   function crc32(bytes) {let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0}
@@ -128,16 +125,18 @@
   function available() {const list=library().slice();if(session?.current)list.unshift(session.current);return list}
   function options(items,selected){return items.map(item=>`<option value="${esc(item.id)}" ${selected===item.id?'selected':''}>${esc(title(item))}</option>`).join('')}
   function open(id,mode='card',current=null) {
+    const packs=library().filter(item=>type(item)==='projectpack');
+    if(mode==='card'&&(!packs.length||(id&&!packs.some(item=>item.id===id))))return notify('请先在创作中心生成项目组合包，或导入酒馆角色卡成为组合包，再导出角色卡。');
     document.getElementById('tavernExportDialog')?.remove();session={mode,current};
-    const items=available(),main=items.find(item=>item.id===id)||items.find(isCharacter),worlds=items.filter(isWorld),characters=items.filter(isCharacter);
+    const items=available(),main=items.find(item=>item.id===id)||packs[0],worlds=items.filter(isWorld),characters=items.filter(item=>type(item)==='projectpack');
     const selected=new Set(window.state?.librarySelectedIds||[]);if(id)selected.add(id);
     const box=document.createElement('section');box.id='tavernExportDialog';box.className='libraryViewer';
     box.innerHTML=`<div class="libraryViewerPanel tavernExportPanel"><header><div><small>酒馆兼容导出</small><h3>${mode==='book'?'导出酒馆世界书':'角色 + NPC + 世界观'}</h3></div><button aria-label="关闭" onclick="qingliTavern.close()">×</button></header><main>
       <p class="small">${mode==='book'?'按世界观分层拆分条目，保留完整正文；已有酒馆世界书保留原条目与触发规则。':'主角色和每个人物各自成条，世界观按分层写入卡内世界书，不会混入生成提示词或聊天记录。'}</p>
-      ${mode==='card'?`<label>主角色<select id="tavernMain" onchange="qingliTavern.selectMain(this.value)">${options(characters,main?.id)}</select></label>`:''}
+      ${mode==='card'?`<label>项目组合包<select id="tavernMain" onchange="qingliTavern.selectMain(this.value)">${options(characters,main?.id)}</select></label>`:''}
       <label>${mode==='book'?'世界书名称':'角色卡名称'}<input id="tavernName" value="${esc(mode==='book'?(items.find(item=>item.id===id)?.title||'工坊世界书'):main?.title||'')}"></label>
       ${mode==='card'?`<label>角色卡封面（必填）<input id="tavernCover" type="file" accept="image/*" required></label><p class="small">必须上传一张图片，导出为内嵌 V2 / V3 数据的 PNG 角色卡。</p><section class="tavernGreeting"><label>开场白需求<textarea id="tavernGreetingNeed" placeholder="写下相遇场景、人物关系、氛围、视角和字数等要求"></textarea></label><label>开场白正文（可直接编辑）<textarea id="tavern_first_mes" placeholder="填写开场白，或写下需求后让 AI 润色补充。导出时会写入酒馆的第一条消息。"></textarea></label><button type="button" class="appearancePrimaryBtn" onclick="qingliTavern.polishGreeting()">AI 润色补充开场白</button><p id="tavernGreetingProgress" role="status"></p></section><details><summary>角色卡补充字段（可选）</summary>${[['personality','性格'],['scenario','开场情境'],['mes_example','对话示例'],['creator_notes','作者说明']].map(([key,label])=>`<label>${label}<textarea id="tavern_${key}"></textarea></label>`).join('')}</details>`:''}
-      <h4 class="tavernSectionTitle">${mode==='card'?'附加 NPC / 其他角色资料':'选择世界观资料'}</h4>
+      <h4 class="tavernSectionTitle">${mode==='card'?'附加其他项目组合包（可选）':'选择世界观资料'}</h4>
       ${mode==='card'?`<div id="tavernNpcList">${characters.map(item=>`<label class="tavernChoice" data-tavern-id="${esc(item.id)}"><input type="checkbox" name="tavernExtra" value="${esc(item.id)}" ${selected.has(item.id)&&item.id!==main?.id?'checked':''} ${item.id===main?.id?'disabled':''}><span>${esc(title(item))}<small>${type(item)==='npc'?'NPC':type(item)==='user'?'USER':'角色 / 群像'}</small></span></label>`).join('')}</div><h4 class="tavernSectionTitle">附加世界观 / 世界书</h4>`:''}
       <div>${worlds.map(item=>`<label class="tavernChoice"><input type="checkbox" name="tavernExtra" value="${esc(item.id)}" ${selected.has(item.id)?'checked':''}><span>${esc(title(item))}<small>${entriesFor(item).length} 个条目</small></span></label>`).join('')||'<p class="small">资料库暂时没有世界书。</p>'}</div>
       <p class="small">世界观各层分别成条，人物独立成条；AI 整理会进一步细化条目名称与关键词。</p>
@@ -147,7 +146,7 @@
     box.addEventListener('click',event=>{if(event.target===box)close()});document.body.appendChild(box);if(mode==='card'&&main)selectMain(main.id);
   }
   function selectMain(id) {
-    const item=available().find(item=>item.id===id);if(!item)return;const json=parse(body(item)),data=json?.spec?.startsWith('chara_card_')?json.data:null;
+    const item=available().find(item=>item.id===id);if(!item)return;let json=parse(body(item));if(json?.schema==='qingli.project-package/v1')json=json.card;const data=json?.spec?.startsWith('chara_card_')?json.data:null;
     document.getElementById('tavernName').value=data?.name||title(item);
     for(const key of ['personality','scenario','first_mes','mes_example','creator_notes'])document.getElementById('tavern_'+key).value=data?.[key]||'';
     document.querySelectorAll('#tavernNpcList input').forEach(input=>{input.disabled=input.value===id;if(input.disabled)input.checked=false});

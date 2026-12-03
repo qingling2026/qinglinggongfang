@@ -1,10 +1,10 @@
-export const GENERATORS={world:'世界观',user:'User 人设',character:'角色',npc:'NPC',ensemble:'群像',integrated:'综合',story:'剧情',novel:'小说',stylegen:'文风',beauty:'美化',htmlgen:'HTML',illustration:'插图'};
+export const GENERATORS={world:'世界观',user:'User 人设',character:'角色',npc:'NPC',ensemble:'群像',integrated:'综合',story:'剧情',novel:'小说',stylegen:'文风',greeting:'开场白',regex:'正则',beauty:'美化',htmlgen:'HTML',illustration:'插图'};
 export const TOOL_CATALOG=[
  ['tavern.worldbooks','列出酒馆所有世界书，包含是否为全局启用书籍',{}],
  ['tavern.worldbook.read','读取指定世界书全文',{name:'准确书名'}],
  ['tavern.worldbook.import','读取世界书并完整保存到工坊资料库',{name:'准确书名'}],
  ['tavern.characters','列出酒馆所有角色卡',{}],
- ['tavern.character.import','读取角色并保存到工坊资料库',{avatar:'列表中的 avatar'}],
+ ['tavern.character.import','读取角色卡，导入为创作项目并拆分角色、世界书、开场白与正则',{avatar:'列表中的 avatar'}],
  ['tavern.chats','列出任意角色的聊天存档',{avatar:'角色 avatar'}],
  ['tavern.memory.read','读取角色指定存档的标准总结和接入的记忆提供器',{avatar:'角色 avatar',chatId:'明确的存档 ID；当前角色可留空'}],
  ['tavern.memory.import','读取聊天总结并保存到工坊资料库',{avatar:'角色 avatar',chatId:'存档 ID'}],
@@ -15,7 +15,11 @@ export const TOOL_CATALOG=[
  ['assistant.mount','将任意资料挂载到当前助理',{libraryIds:['资料 ID']}],
  ['generator.prepare','将任意资料挂载到任意生成器并填写目标',{target:'生成器 ID',libraryIds:['资料 ID'],goal:'生成目标'}],
  ['generator.run','实际运行任意生成器，挂载指定资料并保存生成结果',{target:'生成器 ID',libraryIds:['资料 ID'],goal:'完整生成目标'}],
- ['tavern.character.create','把资料库中生成的角色、USER 或 NPC 新建为酒馆角色卡',{libraryId:'资料 ID'}],
+ ['project.list','列出创作项目和项目组合包 ID',{}],
+ ['project.create','新建创作项目',{name:'项目名称',goal:'创作需求'}],
+ ['project.mount','将资料库材料关联到指定创作项目',{projectId:'真实项目 ID',libraryIds:['真实资料 ID']}],
+ ['project.fuse','分七步融合项目，保存结构化角色卡组合包',{projectId:'真实项目 ID'}],
+ ['tavern.character.create','把项目组合包新建为酒馆角色卡；须先在操作台上传该组合包的封面',{libraryId:'项目组合包 ID'}],
  ['tavern.worldbook.create','将生成资料新建为酒馆世界书',{libraryId:'资料 ID',name:'新世界书名称'}],
  ['tavern.worldbook.append','把生成内容作为新增条目追加到指定世界书，保留原条目',{name:'目标世界书准确名称',libraryIds:['资料 ID']}],
 ];
@@ -43,7 +47,7 @@ function attachReferences(items){
     window.renderRefViews?.();
 }
 function fillGenerator(target,goal){
-    const fields={world:['world_goal'],user:['goal','extra'],character:['goal','coreHook','extra'],npc:['npcNeed','npcProject','npcCustom'],ensemble:['goal','groupHook'],integrated:['integratedGoal','mergeNote'],story:['storyGoal','storyExisting'],novel:['novelNote'],stylegen:['styleSourceText','styleExtra'],beauty:['beautyNeed'],htmlgen:['htmlGenNeed'],illustration:['illustrationNeed']}[target]||[];
+    const fields={world:['world_goal'],user:['goal','extra'],character:['goal','coreHook','extra'],npc:['npcNeed','npcProject','npcCustom'],ensemble:['goal','groupHook'],integrated:['integratedGoal','mergeNote'],story:['storyGoal','storyExisting'],novel:['novelNote'],stylegen:['styleSourceText','styleExtra'],greeting:['pwGenNeed'],regex:['pwGenNeed'],beauty:['beautyNeed'],htmlgen:['htmlGenNeed'],illustration:['illustrationNeed']}[target]||[];
     const field=fields.map(q).find(node=>node?.matches('textarea,input'))||document.querySelector('#appContent textarea:not([data-tag-custom])');
     if(!field)throw new Error('生成器主要信息框未找到：'+target);
     field.value=goal;field.dispatchEvent(new Event('input',{bubbles:true}));
@@ -53,6 +57,15 @@ export async function execute(tool,args={}){
     if(HOST_TOOLS.has(tool))return adapter.request('tool',{tool,args});
     if(tool==='library.list')return library().map(item=>({id:item.id,title:item.title,type:item.type,summary:item.summary||''}));
     if(tool==='library.read'){const item=selectedItems([args.id])[0];return {id:item.id,title:item.title,type:item.type,fullContent:body(item)};}
+    if(tool==='project.cover'){const {setCover}=await import('./tavern-projects.js');return setCover(args.libraryId,args.dataUrl);}
+    if(tool.startsWith('project.')){
+        const api=window.qingliProjects;await api.initialize();
+        if(tool==='project.list')return api.store().projects.map(p=>({id:p.id,name:p.name,packageId:p.packageId,materialIds:p.materialIds}));
+        if(tool==='project.create'){if(!text(args.name))throw Error('项目名称不能为空');const p=api.makeProject(args.name);p.need=text(args.goal);save();await window.qingliProjectStore.flush();return {projectId:p.id,name:p.name};}
+        const p=api.project(args.projectId);if(!p)throw Error('创作项目不存在');
+        if(tool==='project.mount'){const items=selectedItems(args.libraryIds);p.materialIds=[...new Set([...p.materialIds,...items.map(i=>i.id)])];save();await window.qingliProjectStore.flush();return {projectId:p.id,mounted:items.map(i=>({id:i.id,title:i.title}))};}
+        if(tool==='project.fuse'){api.store().activeId=p.id;const result=await api.fuse({onProgress:message=>{const pending=history().findLast(m=>m.pending&&m.toolOrchestrator);if(pending){pending.text=message;render();}}});if(!result?.ok)throw Error(result?.error||'项目融合未完成');return result;}
+    }
     if(tool==='library.save'){
         if(!text(args.title)||!text(args.content))throw new Error('新资料缺少标题或正文');
         const item={id:id('library'),title:args.title,type:args.type||'integrated',fullContent:args.content,summary:text(args.content).slice(0,200),sourceApp:'皊咪酒馆工具',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -74,10 +87,10 @@ export async function execute(tool,args={}){
         if(typeof runner?.runGeneratorFromAssistant!=='function')throw new Error('生成器执行器未加载');
         if(window.state.currentApp!=='assistant')window.qx2OpenChat(data().activeId||'default');
         data().generatorMounts ||= {};data().generatorMounts[args.target]=items.map(item=>item.id);
-        const raw=await runner.runGeneratorFromAssistant(args.target,goal+'\n\n'+referenceText(items),message=>{const pending=history().findLast(message=>message.pending&&message.toolOrchestrator);if(pending){pending.text=message;render();}});
+        await runner.runGeneratorFromAssistant(args.target,goal+'\n\n'+referenceText(items),message=>{const pending=history().findLast(message=>message.pending&&message.toolOrchestrator);if(pending){pending.text=message;render();}});
         const receipt=runner.getLastGeneratorRun?.();
         if(!receipt?.ok||!receipt.saved||!receipt.libraryIds?.length)throw new Error('生成器没有返回成功保存回执');
-        return {...receipt,content:raw,library:receipt.libraryIds.map(value=>{const item=library().find(item=>item.id===value);return {id:value,title:item?.title,type:item?.type};})};
+        return {...receipt,library:receipt.libraryIds.map(value=>{const item=library().find(item=>item.id===value);return {id:value,title:item?.title,type:item?.type};})};
     }
     if(tool==='app.console'){await openConsole();return true;}
     throw new Error('未知工坊工具：'+tool);
@@ -127,7 +140,7 @@ async function orchestrate(request){
         for(let turn=0;turn<12;turn++){
             const p=person(),prompt=['你是皊咪的真实工具执行规划器。只能选择给出的工具；每次执行一个步骤，再根据真实回执继续。','目标是完整完成用户要求的读取、保存、挂载、生成和导入链路，不得把“我会做”当作已完成。没有必要工具时返回 chat。完成后返回 done 和自然中文 reply。','只返回 JSON：{"tool":"工具名|done|chat","args":{},"reply":"最终回复"}。工具参数中的资料 ID、角色 avatar、chatId、世界书名都必须来自实际回执或用户明确指定。','酒馆世界书请求优先使用 tavern.worldbooks 和 tavern.worldbook.read/import；不要把酒馆书名拿去 library.list/library.read 搜索。已有世界书列表回执时，准确使用其中的 name/global 字段。角色卡记忆请求先列出 tavern.chats，再使用 tavern.character.memory.import；记忆读取包含柏宝书的 chat_metadata.baibai_book 总结森林、message.extra.bbs_leaf 单楼摘要和当前聊天可用的柏宝书/数据库公开 API。','生成前先把所需世界书、角色卡和记忆保存到工坊资料库，再把回执中的 libraryId 显式交给 generator.run。世界书不是每轮强制规则，只有本轮任务要求时才读取。使用生成器回执中的新资料 ID 导出角色卡或追加世界书。','tavern.worldbook.append 只新增条目。没有明确目标世界书或角色/存档重名时，以 done 提出准确的澄清问题，不要随意选择。','可用生成器：'+JSON.stringify(GENERATORS),'工具：'+JSON.stringify(TOOL_CATALOG),'人格：'+text(p.persona),'长期记忆：'+text(p.memory)+'\n'+text(p.memorySummary),'近期聊天：'+log.filter(message=>!message.pending&&!message.stickerId).slice(-16).map(message=>message.role+'：'+text(message.text)).join('\n'),'工坊已挂载资料：'+referenceText(selectedItems(p.knowledgeIds||[])),'当前用户任务：'+request,'本次已执行的步骤与真实回执：'+JSON.stringify(compact(steps))].join('\n\n');
             let plan;
-            try{plan=planJSON(await window.qingliV86.robustCallApi(prompt,{singleRequest:true,timeout:60000,temperature:.1}));}
+            try{plan=planJSON(await window.qingliV86.robustCallApi(prompt+'\n角色卡仅允许从项目组合包导出。普通生成结果需通过 project.create、project.mount、project.fuse 建立组合包后，使用组合包回执的 libraryId 导出。导出前必须由用户在操作台上传封面；缺少封面时明确提示上传，不能编造或跳过。',{singleRequest:true,timeout:60000,temperature:.1}));}
             catch(error){
                 plan=worldbookFallback(request,steps);
                 if(!plan){
@@ -138,15 +151,17 @@ async function orchestrate(request){
             if(plan.tool==='chat'&&!steps.length){log.splice(log.indexOf(user),2);return {fallback:true};}
             if(plan.tool==='done'||plan.tool==='chat'){
                 pending.text=text(plan.reply)||(steps.length?'任务已执行，结果已保存。':'请补充具体的世界书或角色名称。');
-                delete pending.pending;pending.toolExecution={target:'tavern_workshop',status:steps.length?'succeeded':'needs_clarification',steps};return {messages:log.slice(log.indexOf(user)+1)};
+                const failed=steps.filter(step=>step.ok===false);if(failed.length)pending.text+='\n尚未完成：'+failed.map(step=>step.error).join('；');
+                delete pending.pending;pending.toolExecution={target:'tavern_workshop',status:failed.length?'partial':steps.length?'succeeded':'needs_clarification',steps};return {messages:log.slice(log.indexOf(user)+1)};
             }
             if(!TOOL_CATALOG.some(tool=>tool[0]===plan.tool))throw new Error('模型选择了不可用工具：'+plan.tool);
             const signature=JSON.stringify([plan.tool,plan.args||{}]);
             if(seen.has(signature))throw new Error('同一个工具步骤重复执行，已停止以避免重复保存');
-            seen.add(signature);pending.text='正在执行：'+plan.tool;render();
+            seen.add(signature);pending.text='正在'+TOOL_CATALOG.find(tool=>tool[0]===plan.tool)[1]+'…';render();
             let result;
             try{result=await execute(plan.tool,plan.args||{});steps.push({tool:plan.tool,args:plan.args||{},ok:true,result});}
             catch(error){steps.push({tool:plan.tool,args:plan.args||{},ok:false,error:error.message});}
+            if(result){const ids=result.libraryIds||[result.libraryId].filter(Boolean);if(ids.length)pending.libraryRefs=[...new Map([...(pending.libraryRefs||[]),...ids.map(value=>{const item=library().find(row=>row.id===value);return item?{id:value,title:item.title,type:item.type}:null}).filter(Boolean)].map(row=>[row.id,row])).values()];}
         }
         throw new Error('已达到本次工具步骤上限，请根据已完成回执继续');
     }catch(error){pending.text='本次处理未完成：'+error.message;delete pending.pending;pending.toolExecution={target:'tavern_workshop',status:'failed',steps};return {messages:[pending]};}
@@ -196,6 +211,7 @@ export async function install(connection){
     adapter=connection;
     const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./workshop.css',import.meta.url).href;document.head.appendChild(css);
     fixAssets();legacySend=window.qx2Send;window.qx2Send=send;window.qx2ReliableSend=send;
+    const previousContext=window.qingliGetActiveSendContext;window.qingliGetActiveSendContext=()=>busy?{toolOrchestrator:true}:previousContext?.();
     function launcher(){
         const grid=q('appGrid');if(!grid)return;
         let button=q('qingliTavernConsoleApp');

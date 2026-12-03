@@ -1,0 +1,130 @@
+(function(){
+  'use strict';
+  document.documentElement.classList.add('qingliGeneratorRuntime');
+  const text=v=>String(v??'').trim(),q=id=>document.getElementById(id);
+  const names={world:'世界观',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',integrated:'综合',novel:'小说',stylegen:'文风',beauty:'美化',htmlgen:'HTML',greeting:'开场白',regex:'正则'};
+  let running=false;
+  function policy(app){
+    const stored=window.state.settings.generatorCalls?.[app]||{},single=['character','beauty','htmlgen','regex','greeting'].includes(app);
+    const bounded=(v,d)=>Math.max(1,Math.min(20,Math.floor(Number(v)||d)));
+    const tagMax=bounded(stored.tagMax,7),genMax=bounded(stored.genMax,single?1:3);
+    return {tagMin:Math.min(tagMax,bounded(stored.tagMin,5)),tagMax,genMin:Math.min(genMax,bounded(stored.genMin,single?1:3)),genMax};
+  }
+  function parse(raw){const source=text(raw).replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');return JSON.parse(source)}
+  function responseText(raw){return typeof raw==='string'?raw:text(raw?.choices?.[0]?.message?.content||raw?.content||raw?.text)}
+  function context(){const s=window.state.settings;return [s.globalWorldBook,...(s.worldBooks||[]).map(b=>b.content),s.defaultPrefs].filter(Boolean).join('\n\n')}
+  async function request(prompt,options={}){
+    const api=window.qingliV86?.robustCallApi;if(typeof api!=='function')throw Error('文本生成服务未加载');
+    return responseText(await api(prompt,{temperature:.45,timeout:180000,retries:0,singleRequest:true,...options}));
+  }
+  function save(){window.saveState()}
+  const signature=value=>{let hash=2166136261;for(const c of value){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619)}return (hash>>>0).toString(36)+':'+value.length};
+  async function run(app,prompt,{onProgress=()=>{},onPartial=()=>{},signal,resume=false}={}){
+    if(running)throw Error('已有内容生成任务正在执行');
+    const state=window.state,p=policy(app),key=signature(prompt);state.generatorSessions||={};
+    let session=state.generatorSessions[app];
+    if(!resume||session?.key!==key)session=state.generatorSessions[app]={key,prompt,parts:[],complete:false,createdAt:new Date().toISOString()};
+    running=true;let lastFinish='',count=0;
+    try{
+      session.complete=false;session.error='';
+      for(let index=0;index<p.genMax;index++){
+        if(signal?.aborted)throw new DOMException('已停止','AbortError');
+        const previous=session.parts.join('');
+        onProgress('正在生成第 '+(index+1)+'/'+p.genMax+' 次'+(resume?'（继续）':''));
+        const instruction=[prompt,'【完整性协议】本轮允许 '+p.genMin+' 至 '+p.genMax+' 次调用。当前为本轮第 '+(index+1)+' 次。不要受旧模板的单次字数上限约束；按需求完整展开。',
+          '程序会直接拼接各次正文。前文未完成时，从中断处原样继续，勿重复前文、勿加续写标题。若仍需继续，在末尾单独写 [[QL_MORE]]；已完成则写 [[QL_DONE]]。标记不属于正文。',
+          index+1<p.genMin?'至少还要后续调用，请按逻辑分工逐段输出，保留待补内容给下一次，不要重复改写全文。':'完成所有必要部分后停止，不要为了凑次数编造。',
+          previous?'【已有正文，完整保留且不得复述】\n'+previous:''].filter(Boolean).join('\n\n');
+        let finish='';count++;const raw=await request(instruction,{signal,onResponse:meta=>{finish=meta.finishReason||''}});
+        const more=/\[\[QL_MORE\]\]/.test(raw)||finish==='length',done=/\[\[QL_DONE\]\]/.test(raw);
+        const piece=raw.replace(/\[\[QL_(?:MORE|DONE)\]\]/g,'');
+        if(!piece.trim())throw Error('本次没有有效正文');
+        session.parts.push(piece);
+        session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more&&(done||finish!=='length');lastFinish=finish;
+        onPartial(session.parts.join(''));save();await window.qingliProjectStore.flush();
+        if(session.complete)break;
+      }
+      session.calls=(session.calls||0)+count;session.finishReason=lastFinish;save();await window.qingliProjectStore.flush();
+      return {text:session.parts.join(''),complete:session.complete,calls:count};
+    }catch(error){session.error=error.message;session.calls=(session.calls||0)+count;save();throw error}
+    finally{running=false}
+  }
+  function generationPrompt(app){
+    if(app==='novel')return window.buildNovelPrompt();
+    if(app==='stylegen')return window.buildStyleGeneratorPrompt();
+    if(app==='beauty'&&window.buildBeautyPrompt)return window.buildBeautyPrompt();
+    if(app==='htmlgen')return ['按当前表单要求生成完整可运行的 HTML，仅输出代码，不要代码围栏。',context(),...Array.from(document.querySelectorAll('#appContent input,#appContent textarea,#appContent select')).filter(el=>el.type!=='file'&&el.id!=='htmlGenCode').map(el=>(el.id||el.name)+'：'+el.value),...(window.__htmlGenRefs||[]).map(ref=>ref.text)].join('\n\n');
+    return window.buildPrompt();
+  }
+  async function generate(app,resume=false){
+    const state=window.state;if(!names[app])throw Error('不支持的生成器');
+    const prompt=resume&&state.generatorSessions?.[app]?.prompt||generationPrompt(app).replace(/每次(?:续写|生成)字数[：:]\s*[^\n]*字以内/g,'本次正文按情节需要完整展开，不设单次字数上限');
+    const field=app==='htmlgen'?q('htmlGenCode'):q('out');state.currentPrompt=prompt;
+    const show=value=>{if(field){if(field.matches('textarea,input'))field.value=value;else{field.className='output';field.textContent=value}}};
+    try{
+      const result=await run(app,prompt,{resume,onProgress:value=>{if(state.currentApp!==app)return;q('generatorRunStatus')?.remove();const s=document.createElement('p');s.id='generatorRunStatus';s.textContent=value;field?.before(s)},onPartial:value=>{if(state.currentApp===app){state.currentOutput=value;show(value)}}});
+      if(state.currentApp===app)state.currentOutput=result.text;
+      if(app==='stylegen')state.styleWorkspaceOutput=result.text;
+      if(app==='htmlgen'&&state.currentApp===app){window.saveHtmlGenDraft?.();window.refreshHtmlGenPreview?.()}
+      save();if(state.currentApp===app)show(result.text);status(app,result.complete?'生成完成，调用 '+result.calls+' 次':'内容已保留，仍有未完成部分，可继续生成。');
+      if(state.currentApp===app&&app==='novel'&&state.settings.novelGraphs?.enabled&&state.settings.novelGraphs.autoUpdate)await window.qingliUpdateNovelGraphs?.(true);
+      return result.text;
+    }catch(error){status(app,'生成未完成：'+error.message+'。已返回的正文已保留。');throw error}
+  }
+  function status(app,value){
+    if(window.state.currentApp!==app)return;
+    let box=q('generatorRunStatus');if(!box){box=document.createElement('div');box.id='generatorRunStatus';q('out')?.before(box)}
+    if(!box)return;box.textContent=value;
+    if(window.state.generatorSessions?.[app]?.complete===false){const b=document.createElement('button');b.type='button';b.className='action';b.textContent='继续未完成内容';b.onclick=()=>generate(app,true).catch(e=>window.toast(e.message));box.append(b)}
+  }
+  function settingsHtml(){return `<details class="card blue" id="generatorCallSettings"><summary><b>各生成器 AI 调用次数</b></summary><p class="small">按任务在最少和最多次数之间完成；失败保留已有内容。次数包含本轮请求，不做隐藏重试。文本输出不设置单次字数上限，接口本身的长度限制仍可能需要继续生成。</p><div class="generatorCallGrid">${Object.entries(names).map(([app,name])=>{const p=policy(app);return `<fieldset><legend>${name}</legend>${[['tagMin','标签最少'],['tagMax','标签最多'],['genMin','生成最少'],['genMax','生成最多']].map(([key,label])=>`<label>${label}<input type="number" min="1" max="20" value="${p[key]}" aria-label="${name}${label}" onchange="qingliGeneratorRuntime.setPolicy('${app}','${key}',this.value)"></label>`).join('')}</fieldset>`}).join('')}</div></details>`}
+  function setPolicy(app,key,value){
+    const settings=window.state.settings;settings.generatorCalls||={};const p=policy(app);p[key]=Math.max(1,Math.min(20,Math.floor(Number(value)||1)));
+    if(key.endsWith('Min'))p[key.replace('Min','Max')]=Math.max(p[key],p[key.replace('Min','Max')]);else p[key.replace('Max','Min')]=Math.min(p[key],p[key.replace('Max','Min')]);
+    settings.generatorCalls[app]=p;save();const panel=q('generatorCallSettings');if(panel){const open=panel.open;panel.outerHTML=settingsHtml();q('generatorCallSettings').open=open}
+  }
+  let matching=false;
+  async function matchDecorative(app){
+    if(matching)return window.toast('标签正在匹配');
+    const selector=app==='beauty'?'.beautyTag[data-layer],.beautySectionTag[data-section]':'.htmlGenTag[data-group]',groups=new Map();
+    for(const node of document.querySelectorAll('#appContent '+selector.split(',').join(',#appContent '))){const key=node.dataset.layer||node.dataset.section||node.dataset.group;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(node)}
+    if(!groups.size)throw Error('没有找到标签分层');
+    const p=policy(app),count=Math.min(p.tagMax,Math.max(p.tagMin,Math.ceil(groups.size/8))),batches=Array.from({length:count},()=>[]),rows=[...groups].map(([key,nodes])=>({key,options:[...new Set(nodes.map(n=>n.dataset.value||text(n.textContent)))]}));
+    rows.forEach((row,index)=>batches[index%count].push(row));for(let i=0;i<batches.length;i++)if(!batches[i].length)batches[i].push(rows[i%rows.length]);
+    const inputs=[...document.querySelectorAll('#appContent input,#appContent textarea,#appContent select')].filter(el=>el.type!=='file'),source=inputs.map(el=>el.id+'：'+el.value).join('\n'),fieldIds=inputs.filter(el=>/^beauty.*(?:color|radius|font|width|height|gap|opacity)|^htmlGenCustom_/i.test(el.id)).map(el=>el.id);
+    const budget={limit:p.tagMax,used:0};let next=0,completed=0,failed=0;matching=true;
+    const button=[...document.querySelectorAll('#appContent button')].find(el=>/AI.*匹配|AI.*分配/.test(el.textContent)),old=button?.textContent;if(button)button.disabled=true;
+    try{
+      await Promise.all(Array.from({length:Math.min(3,count)},async()=>{while(next<batches.length){const batch=batches[next++];try{
+        const prompt=['按用户需求为本批 UI 分层选择准确标签，按每层含义补充具体参数。只输出完整 JSON：{"tags":{"分层key":["候选标签"]},"fields":{"允许的字段ID":"具体值"}}。不改变用户的需求或参考正文；标签只能来自候选。','【用户表单】\n'+source,'【引用资料】\n'+(window.refsAutoText?.()||''),'【候选分层】\n'+JSON.stringify(batch),'【允许填写的参数字段】\n'+JSON.stringify(fieldIds)].join('\n\n');
+        const data=parse(await request(prompt,{requestBudget:budget}));for(const row of batch){const chosen=Array.isArray(data.tags?.[row.key])?data.tags[row.key].filter(v=>row.options.includes(v)):[];if(chosen.length)for(const node of groups.get(row.key))node.classList.toggle('on',chosen.includes(node.dataset.value||text(node.textContent)))}
+        for(const [id,value]of Object.entries(data.fields||{}))if(fieldIds.includes(id)&&q(id)){q(id).value=text(value);q(id).dispatchEvent(new Event('input',{bubbles:true}))}
+      }catch(error){failed++;console.warn('标签匹配批次未完成',error)}finally{completed++;if(button)button.textContent='AI 匹配 '+completed+'/'+count}}}));
+      window.qingliLastTagMatch={app,requests:budget.used,batches:count,completed,successfulBatches:count-failed,limit:p.tagMax};save();window.toast('匹配已完成 '+(count-failed)+'/'+count+' 批，调用 '+budget.used+' 次'+(failed?'；失败批次保留原标签':''));
+    }finally{matching=false;if(button){button.disabled=false;button.textContent=old}}
+  }
+  window.autoMatchBeautyTagsColors=()=>matchDecorative('beauty').catch(error=>window.toast(error.message));
+  window.autoAssignHtmlGenTags=()=>matchDecorative('htmlgen').catch(error=>window.toast(error.message));
+  window.autoPickNovelTags=()=>window.autoPickTags('novel').catch(error=>window.toast(error.message));
+  window.qingliContinueGeneration=()=>generate(window.state.currentApp,true).catch(error=>window.toast(error.message));
+  const oldSettings=window.renderSettings;window.renderSettings=function(){const r=oldSettings.apply(this,arguments);q('generatorCallSettings')?.remove();q('settingsContent')?.insertAdjacentHTML('beforeend',settingsHtml());if(!q('generatorCallSettings'))q('appContent')?.insertAdjacentHTML('beforeend',settingsHtml());return r};
+  window.generateCurrent=()=>generate(window.state.currentApp).catch(error=>window.toast(error.message));
+  window.generateNovelCurrent=()=>generate('novel').catch(error=>window.toast(error.message));
+  window.generateStyleCurrent=()=>generate('stylegen').catch(error=>window.toast(error.message));
+  window.generateBeauty=()=>generate('beauty').catch(error=>window.toast(error.message));
+  window.generateHtmlGenByAI=()=>generate('htmlgen').catch(error=>window.toast(error.message));
+  const oldRender=window.openApp;
+  function refreshReferences(){
+    const types=[...new Set(['projectpack','worldbook','character','user','npc','story','greeting','regex','memory',...(window.state.library||[]).map(item=>item.type)])];
+    for(let i=0;i<5;i++){const field=q('refType_'+i);if(!field)continue;for(const type of types)if(![...field.options].some(option=>option.value===type)){const option=document.createElement('option');option.value=type;option.textContent=window.typeName(type);field.appendChild(option)}}
+  }
+  window.openApp=function(app){
+    const result=oldRender.apply(this,arguments),words=q('novelMaxWords');if(words)words.innerHTML='<option value="不限">按内容需要，不设单次上限</option>';
+    refreshReferences();
+    if(['novel','stylegen'].includes(app)&&!q('runtimeMatchTags')){const b=document.createElement('button');b.id='runtimeMatchTags';b.className='action pink';b.textContent='AI 智能匹配标签';b.onclick=()=>window.autoPickTags(app).catch(error=>window.toast(error.message));q('appContent').prepend(b)}
+    const session=window.state.generatorSessions?.[app],field=app==='htmlgen'?q('htmlGenCode'):q('out');
+    if(session?.parts?.length&&field){const value=session.parts.join('');window.state.currentOutput=value;window.state.currentPrompt=session.prompt;if(field.matches('textarea,input'))field.value=value;else{field.className='output';field.textContent=value}status(app,session.complete?'已恢复上次生成结果':running?'正在生成，已恢复当前内容':'已恢复未完成内容，可继续生成')}
+    setTimeout(()=>{if(window.state.currentApp===app)refreshReferences()},300);return result;
+  };
+  window.qingliGeneratorRuntime={policy,setPolicy,run,request,parse,context,generate,names,get busy(){return running}};
+})();

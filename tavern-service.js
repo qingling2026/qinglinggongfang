@@ -1,5 +1,5 @@
 export function extractChatMemory(chat) {
-    const records=Array.isArray(chat)?chat:[];
+    const records=Array.isArray(chat)?chat.filter(row=>row?.deleted!==true&&row?.is_deleted!==true):[];
     const header=records.find(record=>record?.chat_metadata)?.chat_metadata||{};
     const summaries=[];
     for(let i=records.length-1;i>=0;i--){
@@ -82,7 +82,8 @@ export class TavernService {
     }
     async readCharacter(args){
         const {selected,person}=await this.character(args);
-        return {id:'st-character-'+encodeURIComponent(selected.avatar),type:'character',title:selected.name,fullContent:JSON.stringify({spec:'chara_card_v2',spec_version:'2.0',data:structuredClone(person.data||person)},null,2),sourceApp:'SillyTavern',stSource:{kind:'character',avatar:selected.avatar}};
+        const card=person.spec?structuredClone(person):{spec:'chara_card_v3',spec_version:'3.0',data:structuredClone(person.data||person)};
+        return {id:'st-character-'+encodeURIComponent(selected.avatar),type:'character',title:selected.name,fullContent:JSON.stringify(card,null,2),sourceApp:'SillyTavern',stSource:{kind:'character',avatar:selected.avatar}};
     }
     async listChats(args){
         const {selected}=await this.character(args);
@@ -148,10 +149,10 @@ export class TavernService {
     async execute(name,args={}){
         if(name==='tavern.worldbooks')return this.listBooks();
         if(name==='tavern.worldbook.read')return this.readBook(args.name);
-        if(name==='tavern.worldbook.import'){const item=await this.readBook(args.name);await this.save([item]);return {libraryId:item.id,title:item.title,content:item.fullContent,status:'saved'};}
+        if(name==='tavern.worldbook.import'){const item=await this.readBook(args.name);return {...await this.app('importWorldbook',{item}),title:item.title};}
         if(name==='tavern.characters')return this.listCharacters();
         if(name==='tavern.character.read')return this.readCharacter(args);
-        if(name==='tavern.character.import'){const item=await this.readCharacter(args);await this.save([item]);return {libraryId:item.id,title:item.title,status:'saved'};}
+        if(name==='tavern.character.import'){const item=await this.readCharacter(args);return {...await this.app('importCharacterProject',{item}),title:item.title};}
         if(name==='tavern.character.memory.import'){
             const memory=await this.readMemory(args);
             if(!memory.summaries.length)throw new Error('这个存档没有找到柏宝书、酒馆总结或数据库记忆。请检查角色对应的聊天存档和记忆插件数据。');
@@ -169,7 +170,7 @@ export class TavernService {
             const item={id:'st-memory-'+encodeURIComponent(memory.character.avatar+'|'+memory.chatId),title:memory.character.name+' · '+memory.chatId+' · 记忆',type:'integrated',fullContent:memory.summaries.map(summary=>'【'+summary.source+'】\n'+summary.content).join('\n\n'),sourceApp:'SillyTavern',stSource:{kind:'memory',avatar:memory.character.avatar,chatId:memory.chatId}};
             await this.save([item]);return {libraryId:item.id,title:item.title,content:item.fullContent,status:'saved'};
         }
-        if(name==='tavern.character.create'){const data=await this.app('export',{id:args.libraryId,kind:'character'});return this.importCharacterCard(data);}
+        if(name==='tavern.character.create'){const exported=await this.app('export',{id:args.libraryId,kind:'character'});return this.importCharacterCard(exported.card,exported.png);}
         if(name==='tavern.worldbook.append'){
             const names=await this.listBooks();if(!names.some(book=>book.name===args.name))throw new Error('目标世界书不存在：'+args.name);
             const original=JSON.parse((await this.readBook(args.name)).fullContent);

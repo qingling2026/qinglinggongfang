@@ -7,6 +7,10 @@
   const kind=item=>clean(item?.type).toLowerCase().replace(/[\s_-]/g,'');
   function category(request){
     const source=clean(request).replace(/[《“"「『][^》”"」』]*[》”"」』]/g,'');
+    if(/项目组合包/.test(source))return ['projectpack'];
+    if(/开场白/.test(source))return ['greeting'];
+    if(/正则/.test(source))return ['regex'];
+    if(/记忆/.test(source))return ['memory'];
     if(/skills?|技能|能力包/i.test(source))return ['skill','skills','capability','capabilities','workflow','workflows'];
     if(/世界书|世界观|背景设定|设定集/.test(source))return ['world','worldbook','worldbooks','worldview','setting'];
     if(/\buser\b|用户资料/i.test(source))return ['user'];
@@ -18,7 +22,9 @@
   function subject(value){
     let query=clean(value).replace(/[。！!？?]+$/g,'');
     const prefixes=[/^(?:请|麻烦|劳驾|帮我|替我|你|给我|再|重新)+\s*/,/^(?:搜索|检索|查找|查询|查阅|查看|读取|打开|查一下|查一查|看一下|找一下|列出|列一下|显示|看看|查查|找找|查|找|看)\s*/,/^(?:一下|一遍)\s*/,/^(?:我的|我|这个|这份|那个|那份)\s*/,/^(?:资料库|素材库|资料中心|档案库)(?:里|中|内)?(?:面)?(?:的)?\s*/,/^(?:中|里|内)(?:面)?的?\s*/,/^(?:角色|人物|人设|NPC|USER|世界书|世界观|资料|素材|文件|档案|skills?|技能|能力包)(?:资料|文件|档案|设定)?(?:中|里)?(?:的|叫做|叫|名为|名称为|：|:)?\s*/i];
+    prefixes.push(/^(?:项目组合包|开场白|正则|记忆)(?:资料|文件|档案)?(?:中|里)?(?:的|叫做|叫|名为|名称为|：|:)?\s*/);
     for(let pass=0;pass<8;pass++){const before=query;for(const pattern of prefixes)query=query.replace(pattern,'');if(query===before)break}
+    query=query.replace(/^(?:所有|全部|当前|最近|最新)(?:的)?(?:项目组合包|开场白|正则|记忆)(?:资料|文件)?$/,'');
     query=query.replace(/(?:的)?(?:资料|档案|人设|设定|详细信息|信息|全文|正文|内容)(?:给我|发给我|看看)?$/,'').trim();
     const detail=query.match(/^(.+?)的(?:经历|性格|外貌|能力|关系|背景|设定|资料|信息)/);if(detail)query=detail[1];
     if(/^(?:有哪些|有什么|所有|全部|目录|清单|列表|角色|人物|资料|文件|世界书|世界观|技能|skills?|最近|最新|现在)(?:的)?(?:角色|人物|资料|文件|世界书|世界观|技能|skills?)?$/i.test(query))return '';
@@ -60,7 +66,7 @@
   function index(items){return items.filter(item=>item&&name(item)).map(item=>({id:item.id,title:name(item),type:kind(item),updatedAt:item.updatedAt||item.createdAt||''}))}
   const esc=value=>clean(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   window.qingliRenderLibraryIndex=()=>{
-    const rows=index(window.state?.library||[]),labels={worldbook:'世界书',world:'世界书',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',novel:'小说',style:'文风',integrated:'综合',skill:'Skills',beauty:'美化'},groups=new Map();
+    const rows=index(window.state?.library||[]),labels={projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',worldbook:'世界书',world:'世界书',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',novel:'小说',style:'文风',integrated:'综合',skill:'Skills',beauty:'美化'},groups=new Map();
     rows.forEach(item=>{const category=labels[item.type]||item.type||'其他';if(!groups.has(category))groups.set(category,[]);groups.get(category).push(item)});
     return '<details class="libraryDirectory"><summary>目录索引 · '+rows.length+' 份资料</summary><div class="libraryDirectoryScroll">'+[...groups].map(([label,items])=>'<details><summary>'+esc(label)+' · '+items.length+'</summary>'+items.slice().sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')).map(item=>'<button type="button" onclick="qingliOpenLibraryDocument(\''+esc(item.id)+'\')"><b>'+esc(item.title)+'</b><small>'+esc(item.updatedAt?new Date(item.updatedAt).toLocaleDateString():'')+'</small></button>').join('')+'</details>').join('')+'</div></details>';
   };

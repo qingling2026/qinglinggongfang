@@ -858,7 +858,7 @@ function normalizeType(t){
   t=String(t||'').trim().toLowerCase();
   return t==='all'?'all':(t==='world'?'worldbook':(t==='group'?'ensemble':(t==='combined'?'integrated':t)));
 }
-function typeName(t){t=normalizeType(t); return {all:'全部',worldbook:'世界书',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合集',style:'文风',novel:'小说续写',beauty:'美化代码',skill:'Skill',skills:'Skill',custom:'自定义'}[t]||t}
+function typeName(t){t=normalizeType(t); return {all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',worldbook:'世界书',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合集',style:'文风',novel:'小说续写',beauty:'美化代码',skill:'Skill',skills:'Skill',custom:'自定义'}[t]||t}
 function isWorldBookItem(item){
   const type=normalizeType(item&&item.type).replace(/[\s_-]/g,'');
   if(['worldbook','worldbooks','setting','settings'].includes(type))return true;
@@ -1294,7 +1294,8 @@ function addRefSlot(i){
   const item=id ? state.library.find(x=>x.id===id) : null;
   if(id && !item)return toast('没有找到这条资料');
   if(item){
-    currentRefs[i]={id:item.id,type:item.type,title:item.title,mode,customNote,summary:item.summary||summarize(item.fullContent),fullContent:item.fullContent||item.summary||'',prompt:item.prompt||''};
+    const referenceContent=item.rawTranscript?(window.qingliCardData?.memory(item.fullContent||'').content||''):item.fullContent||item.summary||'';
+    currentRefs[i]={id:item.id,type:item.type,title:item.title,mode,customNote,summary:item.rawTranscript?summarize(referenceContent):item.summary||summarize(item.fullContent),fullContent:referenceContent,prompt:item.prompt||''};
   }else{
     currentRefs[i]={id:'custom_'+Date.now(),type:'custom',title:'自定义引用槽 '+(i+1),mode,customNote,summary:customNote,fullContent:customNote,prompt:''};
   }
@@ -2837,14 +2838,17 @@ function renderNovelLibraryGroupedHtml(list){
   }).join('');
 }
 function renderNormalLibraryListHtml(list){
-  const selected=new Set(state.librarySelectedIds||[]),icons={worldbook:'世',user:'U',character:'角',ensemble:'群',integrated:'综',story:'剧',novel:'文',style:'风',beauty:'美',skill:'S'};
-  return list.map(item=>{const full=String(item.fullContent||item.summary||''),type=normalizeType(item.type),updated=item.updatedAt||item.createdAt;return `<article class="libraryAsset ${selected.has(item.id)?'selected':''}" data-library-id="${item.id}"><label class="librarySelect" title="选择"><input type="checkbox" ${selected.has(item.id)?'checked':''} onchange="toggleLibrarySelection('${item.id}',this.checked)"><span></span></label><button class="libraryAssetMain" onclick="viewItem('${item.id}')"><i>${icons[type]||'资'}</i><span><strong>${escapeHtml(item.title||'未命名资料')}</strong><small>${escapeHtml(typeName(type))} · ${full.length} 字 · ${updated?new Date(updated).toLocaleString():''}</small><p>${escapeHtml(summarize(full,190)||'暂无内容摘要')}</p></span></button><div class="libraryAssetActions"><button title="查看完整内容" onclick="viewItem('${item.id}')">查看</button><button title="编辑标题与正文" onclick="editLibraryItem('${item.id}')">编辑</button>${item.snapshot?`<button title="恢复到生成器" onclick="restoreItem('${item.id}')">恢复</button>`:''}<select aria-label="导出格式" onchange="if(this.value){exportItem('${item.id}',this.value);this.value=''}"><option value="">导出</option><option value="txt">TXT</option><option value="doc">Word</option><option value="md">MD</option><option value="html">HTML</option><option value="json">JSON</option>${['character','user','npc','ensemble'].includes(type)?'<option value="tavern">酒馆角色卡</option>':''}${type==='worldbook'?'<option value="tavern-book">酒馆世界书</option>':''}</select><button class="danger" title="删除" onclick="deleteItem('${item.id}')">删除</button></div></article>`}).join('')||'<div class="libraryEmpty"><b>这里还没有符合条件的资料</b><span>可以调整筛选条件，或从上方导入文件。</span></div>';
+  const selected=new Set(state.librarySelectedIds||[]),icons={projectpack:'包',greeting:'开',regex:'则',memory:'忆',worldbook:'世',user:'U',character:'角',npc:'N',ensemble:'群',integrated:'综',story:'剧',novel:'文',style:'风',beauty:'美',skill:'S'};
+  return list.map(item=>{
+    const full=String(item.fullContent||item.summary||''),type=normalizeType(item.type),updated=item.updatedAt||item.createdAt;
+    return `<article class="libraryAsset ${selected.has(item.id)?'selected':''}" data-library-id="${item.id}"><label class="librarySelect" title="选择"><input type="checkbox" ${selected.has(item.id)?'checked':''} onchange="toggleLibrarySelection('${item.id}',this.checked)"><span></span></label><button class="libraryAssetMain" onclick="viewItem('${item.id}')"><i>${icons[type]||'资'}</i><span><strong>${escapeHtml(item.title||'未命名资料')}</strong><small>${escapeHtml(typeName(type))} · ${full.length} 字 · ${updated?new Date(updated).toLocaleString():''}</small><p>${escapeHtml(summarize(full,190)||'暂无内容摘要')}</p></span></button><div class="libraryAssetActions"><button title="查看完整内容" onclick="viewItem('${item.id}')">查看</button><button title="编辑标题与正文" onclick="editLibraryItem('${item.id}')">编辑</button>${item.snapshot?`<button title="恢复到生成器" onclick="restoreItem('${item.id}')">恢复</button>`:''}<select aria-label="导出格式" onchange="if(this.value){exportItem('${item.id}',this.value);this.value=''}"><option value="">导出</option><option value="txt">TXT</option><option value="doc">Word</option><option value="md">MD</option><option value="html">HTML</option><option value="json">JSON</option>${type==='projectpack'?'<option value="tavern">酒馆角色卡</option>':''}${type==='worldbook'?'<option value="tavern-book">酒馆世界书</option>':''}</select><button class="danger" title="删除" onclick="deleteItem('${item.id}')">删除</button></div></article>`;
+  }).join('')||'<div class="libraryEmpty"><b>这里还没有符合条件的资料</b><span>可以调整筛选条件，或从上方导入文件。</span></div>';
 }
 
 function renderLibrary(){
-  const labels={all:'全部',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合',worldbook:'世界书',style:'文风',novel:'小说',beauty:'美化',skill:'Skills'};
-  const types=['all','worldbook','user','character','ensemble','story','novel','style','integrated','beauty','skill'];
-  const importTypes=['story','user','character','ensemble','integrated','worldbook','style','novel','beauty','skill'];
+  const labels={all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合',worldbook:'世界书',style:'文风',novel:'小说',beauty:'美化',skill:'Skills'};
+  const types=['projectpack','all','worldbook','user','character','npc','ensemble','story','greeting','regex','memory','novel','style','integrated','beauty','skill'];
+  const importTypes=['projectpack','story','user','character','npc','ensemble','integrated','worldbook','greeting','regex','memory','style','novel','beauty','skill'];
   const currentFilter=normalizeType(state.libraryFilter||'all');
   const safeFilter=currentFilter==='world'?'all':currentFilter;
   if(currentFilter==='world')state.libraryFilter='all';
@@ -2937,7 +2941,7 @@ function exportItem(id,fmt){
   const it=state.library.find(x=>x.id===id); if(!it)return;
   const snap=it.snapshot||{app:it.type,type:it.type,title:it.title,output:it.fullContent,prompt:it.prompt};
   const base=(it.title||'item').replace(/[\/:*?"<>|]/g,'_'); const content=it.fullContent||snap.output||''; const prompt=it.prompt||snap.prompt||'';
-  if(fmt==='json') blobDownload(base+'.json', JSON.stringify(snap,null,2),'application/json');
+  if(fmt==='json') blobDownload(base+'.json', ['projectpack','regex'].includes(it.type)?content:JSON.stringify(snap,null,2),'application/json');
   if(fmt==='txt') blobDownload(base+'.txt', `${it.title}
 
 ${content}
@@ -2995,6 +2999,7 @@ function qingliFullBackupExtra(){
   return {format:'qingli_workshop_full_backup',version:QINGLI_FULL_BACKUP_VERSION,exportedAt:new Date().toISOString(),includesApiSettings:true,storage};
 }
 async function exportAll(){
+  await window.qingliProjectStore?.ready;
   try{window.QingliCreationCenter?.save?.()}catch(e){}
   try{await window.qingliLibraryPersistenceV26?.restoreIntoMemory?.()}catch(e){console.warn('导出前读取资料库失败',e)}
   const payload=Object.assign({},state,{__qingliBackup:qingliFullBackupExtra()});
@@ -3017,6 +3022,7 @@ function importAll(e){
       if(persistence?.clearAll)await persistence.clearAll();
       if(persistence?.putAll)await persistence.putAll(state.library||[]);
       saveState();
+      await window.qingliProjectStore?.flush();
       toast(extra?'完整备份已导入，正在重新载入全部资料':'旧版完整备份已导入，正在重新载入');
       setTimeout(()=>location.reload(),650);
     }catch(err){console.error(err);toast('备份导入失败：文件格式不正确或内容已损坏')}
@@ -13086,6 +13092,8 @@ try{
   }
   function compactState(){
     const copy=Object.assign({},state,{library:[]});
+    // Project drafts and complete generation checkpoints live in IndexedDB, not localStorage.
+    if(window.qingliProjectStore){delete copy.workshopProjects;delete copy.generatorSessions;}
     // 助理数据单独持久化，主状态不再重复携带聊天、人设和挂载资源。
     delete copy.assistantData;
     if(String(copy.currentOutput||'').length>180000)copy.currentOutput='【内容较大，已仅保存在资料库/页面内存中】';
@@ -14786,7 +14794,7 @@ console.log('清皊 V31：USER年龄段已改为成人年龄气质段，原USER�
     }catch(e){console.warn(VERSION,'patchNpcCountOptions failed',e);}
   }
 
-  function refTypes(){return ['world','user','character','ensemble','integrated','worldbook','style','novel','npc'];}
+  function refTypes(){return [...new Set(['projectpack','worldbook','user','character','npc','ensemble','story','greeting','regex','memory','style','novel','integrated',...(window.state.library||[]).map(item=>item.type)])];}
   function refModes(){return ['强制遵守','背景参考','同世界成员','主关系对象','恋人','旧识/过去关系','对手/张力对象','禁止重复','灵感参考','融合改写','只参考文风','只参考剧情结构','只参考世界规则'];}
 
   window.renderRefs=function(app){
@@ -14997,7 +15005,7 @@ console.log('清皊 V31：USER年龄段已改为成人年龄气质段，原USER�
       if(currentRefs.length>REF_COUNT) currentRefs.length=REF_COUNT;
     }catch(e){console.warn(VERSION,'ensureRefs failed',e)}
   }
-  function refTypes(){return ['world','user','character','ensemble','integrated','worldbook','style','novel','npc'];}
+  function refTypes(){return [...new Set(['projectpack','worldbook','user','character','npc','ensemble','story','greeting','regex','memory','style','novel','integrated',...(window.state.library||[]).map(item=>item.type)])];}
   function refModes(){return ['强制遵守','背景参考','同世界成员','主关系对象','恋人','旧识/过去关系','对手/张力对象','禁止重复','灵感参考','融合改写','只参考文风','只参考剧情结构','只参考世界规则'];}
   function refPreset(i){try{return typeof refCustomPresetHtml==='function'?refCustomPresetHtml(i):'';}catch(e){return ''}}
 
@@ -17495,7 +17503,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     const story=[...grid.children].find(x=>/剧情生成器|故事工程台/.test(x.textContent||''));story?grid.insertBefore(card,story):grid.prepend(card);
   }
   const oldOpen=window.openApp;
-  const wrappedOpen=function(name){if(name==='creation'||name==='storyhub'||name==='integrated'){renderCenter();return;}try{if(window.state?.currentApp==='creation'){collectForm();saveStore();}}catch(e){}return oldOpen&&oldOpen.apply(this,arguments);};
+  const wrappedOpen=function(name){if(name==='creation'||name==='storyhub'){renderCenter();return;}try{if(window.state?.currentApp==='creation'){collectForm();saveStore();}}catch(e){}return oldOpen&&oldOpen.apply(this,arguments);};
   window.openApp=wrappedOpen;try{openApp=wrappedOpen;}catch(e){}
   const oldRenderHome=window.renderHome;
   window.renderHome=function(){const r=oldRenderHome&&oldRenderHome.apply(this,arguments);setTimeout(ensureHomeCard,0);return r;};
@@ -17815,7 +17823,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   };
 
   const baseOpen=window.openApp;window.__qingliV73BaseOpen=baseOpen;
-  const open=function(name){if(name==='creation'||name==='storyhub'||name==='integrated'){render();return}return baseOpen&&baseOpen.apply(this,arguments)};window.openApp=open;try{openApp=open}catch(e){}
+  const open=function(name){if(name==='creation'||name==='storyhub'){render();return}return baseOpen&&baseOpen.apply(this,arguments)};window.openApp=open;try{openApp=open}catch(e){}
   window.renderCreationCenter=render;
   window.__qingliV73OriginalSwitch=window.qingliCreationSwitchProject;window.__qingliV73OriginalNew=window.qingliCreationNewProject;window.__qingliV73OriginalRename=window.qingliCreationRenameProject;
   if(window.QingliCreationCenter?.saveGenerated){
@@ -18361,6 +18369,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
           let data;try{data=JSON.parse(body)}catch(e){throw new Error('接口返回不是 JSON，可能是 API Base 填到了网页地址或代理返回了HTML：'+body.slice(0,120))}
           const content=data?.choices?.[0]?.message?.content??data?.choices?.[0]?.text??data?.output_text??data?.text??'';
           if(!text(content))throw new Error('接口返回成功，但没有文本内容');
+          opts?.onResponse?.({finishReason:data?.choices?.[0]?.finish_reason||'',usage:data?.usage||null});
           return String(content);
         }catch(e){
           clearTimeout(timer);lastErr=/expected pattern|Failed to parse URL|Invalid URL/i.test(String(e&&e.message||e))?new Error('API Base 地址格式不正确。请在设置中检查接口地址，不能包含中文引号、空格或网页路径。'):e;
@@ -18807,13 +18816,14 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     onProgress(message);
   }
 
-  const assistantAppMap={world:['世界观','世界'],user:['用户','User','主角'],character:['角色','单角色','人物'],npc:['NPC','npc'],ensemble:['群像','多人'],integrated:['综合','融合资料'],story:['剧情'],novel:['小说','续写','写文'],stylegen:['文风'],beauty:['美化'],htmlgen:['HTML','html'],illustration:['插图生成器','剧情CG生成器','立绘生成器']};
+  const assistantAppMap={world:['世界观','世界'],user:['用户','User','主角'],character:['角色','单角色','人物'],npc:['NPC','npc'],ensemble:['群像','多人'],integrated:['综合','融合资料'],story:['剧情'],novel:['小说','续写','写文'],stylegen:['文风'],beauty:['美化'],htmlgen:['HTML','html'],greeting:['开场白'],regex:['正则'],illustration:['插图生成器','剧情CG生成器','立绘生成器']};
   function detectAssistantApp(s){
     s=String(s||'');
     for(const [id,keys] of Object.entries(assistantAppMap)){if(keys.some(k=>s.includes(k)))return id}
     return '';
   }
   function prefillApp(app,content){
+    if(['greeting','regex'].includes(app)){const field=document.getElementById('pwGenNeed');if(field){field.value=content;window.qingliProjects?.saveDraft(app)}return}
     const ids={world:['world_goal','world_name'],user:['goal','extra','userName'],character:['goal','coreHook','extra','characterName'],npc:['npcNeed','npcProject','npcCustom'],ensemble:['goal','groupHook','groupName'],integrated:['integratedGoal','mergeNote','integratedName'],story:['storyGoal','storyName','storyExisting'],novel:['novelNote','novelChapterTitle'],stylegen:['styleExtra','styleSourceText','styleGenName'],beauty:['beautyNeed','beautyThemeName'],htmlgen:['htmlGenNeed','htmlGenTheme'],illustration:['illustrationNeed','illustrationStyle','illustrationTitle']}[app]||[];
     ids.some(id=>{const el=$(id);if(el){el.value=content;el.dispatchEvent(new Event('input',{bubbles:true}));return true}return false});
   }
@@ -18919,11 +18929,12 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
       brief=[plan.prompt,plan.constraints?'【必须保留】\n'+plan.constraints:'',plan.avoid?'【必须避免】\n'+plan.avoid:''].filter(Boolean).join('\n\n');
       stateObj().assistantLastGeneratorPlan={app,intent:plan.intent,prompt:plan.prompt,constraints:plan.constraints,avoid:plan.avoid,title:plan.title,planningFallback:!!understanding.usedFallback,createdAt:new Date().toISOString()};
       prefillApp(app,brief);progress('理解完成，正在匹配标签并填写分层设定…');preparation=await prepareGeneratorFromAssistant(app,brief);
-      const generator=app==='novel'?window.generateNovelCurrent:app==='stylegen'?window.generateStyleCurrent:app==='beauty'?window.generateBeauty:app==='htmlgen'?window.generateHtmlGenByAI:app==='illustration'?window.qingliGenerateIllustrationImage:window.generateCurrent;
+      const generator=['greeting','regex'].includes(app)?()=>window.qingliProjects.generateSpecial(app):app==='novel'?window.generateNovelCurrent:app==='stylegen'?window.generateStyleCurrent:app==='beauty'?window.generateBeauty:app==='htmlgen'?window.generateHtmlGenByAI:app==='illustration'?window.qingliGenerateIllustrationImage:window.generateCurrent;
       if(typeof generator!=='function')throw new Error('当前生成器没有可执行的生成入口');
       progress(`已完成 ${preparation.matchedTags} 个标签与 ${preparation.customFields} 个分层，正在生成最终内容…`);
       let elapsed=0,heartbeat=setInterval(()=>{elapsed+=8;progress(`正在生成最终内容，已等待 ${elapsed} 秒…`)},8000);
       try{await generator()}finally{clearInterval(heartbeat)}await new Promise(r=>setTimeout(r,160));
+      if(stateObj().generatorSessions?.[app]?.complete===false)throw new Error('生成内容尚未完整，已保留在生成器中，请继续生成后再保存');
       const illustration=app==='illustration'&&(stateObj().currentIllustration||{}),result=app==='illustration'?[text(illustration&&illustration.promptData&&illustration.promptData.cnSummary),text(illustration&&illustration.url)].filter(Boolean).join('\n'):finalOutputText();
       const invalid=typeof window.isFailedGenerationOutput==='function'?window.isFailedGenerationOutput(result):(!result||result.includes('【本地提示词模式】'));
       if(invalid||/^(?:正在生成中|点击底部|点击.*生成)/.test(result))throw new Error(String(result||'').includes('【本地提示词模式】')?'生成 API 调用失败，只产生了本地提示词':'生成器没有返回有效结果，未保存到资料库');
@@ -18933,6 +18944,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
       else if(app==='stylegen'&&typeof saveGeneratedStyleToLibrary==='function')await Promise.resolve(saveGeneratedStyleToLibrary());
       else if(app==='htmlgen'&&typeof saveHtmlGenArchive==='function')await Promise.resolve(saveHtmlGenArchive());
       else if(app==='illustration'&&typeof window.qingliSaveIllustrationToLibrary==='function')await Promise.resolve(window.qingliSaveIllustrationToLibrary());
+      else if(['greeting','regex'].includes(app))await window.qingliProjects.saveSpecial();
       let added=(stateObj().library||[]).filter(item=>!priorLibraryIds.has(item.id));
       if(!added.length){
         const item={id:'assistant-generated-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:plan.title||assistantAppMap[app]?.[0]+'生成结果',type:app==='world'?'worldbook':app==='stylegen'?'style':app,fullContent:result,summary:result.slice(0,120),sourceApp:'我的助理',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -19077,7 +19089,11 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     node[key].added=uniq(node[key].added);node[key].removed=uniq(node[key].removed);
     return node[key];
   }
-  function baseTags(app,key){return uniq((fullDefaults[app]&&fullDefaults[app][key])||[])}
+  function baseTags(app,key){
+    fullDefaults[app]=fullDefaults[app]||{};
+    if(!Array.isArray(fullDefaults[app][key]))fullDefaults[app][key]=uniq(window.FULL_TAGS?.[app]?.[key]||[]);
+    return uniq(fullDefaults[app][key]);
+  }
   function liveTags(app,key){const m=mutation(app,key),base=baseTags(app,key);return uniq(base.filter(x=>!m.removed.includes(x)).concat(m.added))}
   function save(){try{typeof saveState==='function'?saveState():localStorage.setItem('qingli_universe_mobile_v8_full_original_tags',JSON.stringify(stateNode()))}catch(e){}}
   function rerender(){
@@ -19629,6 +19645,8 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   const stickerCandidates=()=>availableStickers().map(sticker=>({id:String(sticker.id),meaning:stickerMeaning(sticker)}));
   const resolveStickerId=value=>{const id=clean(value).replace(/^['"`]|['"`]$/g,''),all=availableStickers(),recent=new Set(list().slice(-12).filter(message=>message&&message.stickerId).map(message=>String(message.stickerId)));return id&&!recent.has(id)&&all.some(sticker=>String(sticker.id)===id)?id:''};
   const GENERATOR_TARGETS=[
+   {id:'greeting',label:'开场白生成器',pattern:/开场白生成器/i},
+   {id:'regex',label:'正则生成器',pattern:/正则生成器/i},
    {id:'stylegen',label:'文风生成器',pattern:/文风(?:生成器)?/i},
    {id:'htmlgen',label:'HTML 生成器',pattern:/HTML\s*(?:页面)?(?:生成器)?|网页生成器/i},
    {id:'character',label:'角色生成器',pattern:/角色生成器|单角色生成器/i},
@@ -20359,11 +20377,12 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     if(matching){notify('本轮标签正在匹配，请等待完成');return}
     const list=sections();if(!list.length)throw new Error('没有识别到可匹配的标签分层。');
     const settings=window.state&&window.state.settings||{},api=window.qingliV86&&window.qingliV86.robustCallApi;if(!settings.apiBase||!settings.apiKey||!settings.model||typeof api!=='function'){list.forEach(section=>apply(section,[],context(),''));notify('未配置可用 API，已用本地规则完成标签匹配与分层补充。');return;}
-    const button=[...document.querySelectorAll('#appContent button')].find(node=>/AI.*匹配|智能.*标签/.test(node.textContent||'')),old=button&&button.textContent,source=context(),batchCount=Math.min(MAX_BATCHES,list.length),batchSize=Math.ceil(list.length/batchCount),batches=[];for(let index=0;index<list.length;index+=batchSize)batches.push(list.slice(index,index+batchSize));if(button){button.disabled=true;button.textContent='AI 匹配 0/'+batches.length}
-    matching=true;const requestBudget={limit:MAX_BATCHES,used:0};let apiCalls=0,localSections=0,completed=0,nextBatch=0;
+    const policy=window.qingliGeneratorRuntime?.policy(app)||{tagMin:7,tagMax:MAX_BATCHES},requestLimit=policy.tagMax;
+    const button=[...document.querySelectorAll('#appContent button')].find(node=>/AI.*匹配|智能.*标签/.test(node.textContent||'')),old=button&&button.textContent,source=context(),batchCount=Math.min(requestLimit,Math.max(policy.tagMin,Math.ceil(list.length/16))),batches=Array.from({length:batchCount},()=>[]);list.forEach((section,index)=>batches[index%batchCount].push(section));for(let index=0;index<batches.length;index++)if(!batches[index].length)batches[index].push(list[index%list.length]);if(button){button.disabled=true;button.textContent='AI 匹配 0/'+batches.length}
+    matching=true;const requestBudget={limit:requestLimit,used:0};let apiCalls=0,localSections=0,completed=0,nextBatch=0;
     const runBatch=async()=>{while(nextBatch<batches.length){const index=nextBatch++,batch=batches[index];try{const raw=await api(promptFor(app,batch,source),{temperature:.15,timeout:60000,retries:0,singleRequest:true,requestBudget}),data=parse(typeof raw==='string'?raw:(raw&&raw.choices&&raw.choices[0]&&raw.choices[0].message&&raw.choices[0].message.content)||raw&&raw.content||raw&&raw.text||'');batch.forEach(section=>apply(section,data&&data.tags&&data.tags[section.id],source,data&&data.customs&&data.customs[section.id]));apiCalls++;}catch(error){console.error('[标签批次] '+(index+1)+' 匹配失败，不追加请求',error);batch.forEach(section=>apply(section,[],source,''));localSections+=batch.length;}finally{completed++;if(button)button.textContent='AI 匹配 '+completed+'/'+batches.length;}}};
-    try{await Promise.all(Array.from({length:Math.min(3,batches.length)},()=>runBatch()));typeof saveState==='function'&&saveState();notify('本轮请求 '+requestBudget.used+'/7 次；完成 '+apiCalls+'/'+batches.length+' 批标签匹配与分层补充。'+(localSections?'部分批次接口异常，已使用本地补齐，未追加调用。':'匹配完成。'));}
-    finally{matching=false;window.qingliLastTagMatch={app,requests:requestBudget.used,batches:batches.length,completed,successfulBatches:apiCalls,localSections,limit:MAX_BATCHES};if(button){button.disabled=false;button.textContent=old||'🤖 AI智能一键匹配标签';button.dataset.aiRequestCount=String(requestBudget.used);button.title='本轮实际请求 '+requestBudget.used+'/7 次'}}
+    try{await Promise.all(Array.from({length:Math.min(3,batches.length)},()=>runBatch()));typeof saveState==='function'&&saveState();notify('本轮请求 '+requestBudget.used+'/'+requestLimit+' 次；完成 '+apiCalls+'/'+batches.length+' 批标签匹配与分层补充。'+(localSections?'部分批次接口异常，已使用本地补齐，未追加调用。':'匹配完成。'));}
+    finally{matching=false;window.qingliLastTagMatch={app,requests:requestBudget.used,batches:batches.length,completed,successfulBatches:apiCalls,localSections,limit:requestLimit};if(button){button.disabled=false;button.textContent=old||'🤖 AI智能一键匹配标签';button.dataset.aiRequestCount=String(requestBudget.used);button.title='本轮实际请求 '+requestBudget.used+'/'+requestLimit+' 次'}}
   }
   window.autoPickTags=oneCallMatch;try{autoPickTags=oneCallMatch}catch(e){}window.qingliSingleCallTagMatchV150=oneCallMatch;
   if(window.qingliV86)window.qingliV86.stableAutoPick=oneCallMatch;
@@ -21399,6 +21418,10 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
 </script>
 <script src="library-search.js"></script>
 <script src="tavern-export.js"></script>
+<script src="card-data.js"></script>
+<script src="project-state.js"></script>
+<script src="generator-runtime.js"></script>
+<script src="project-workbench.js"></script>
 <script src="../bridge.js"></script>
 </body>
 </html>
