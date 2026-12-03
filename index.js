@@ -200,12 +200,6 @@ async function onMessage(event) {
             post({ kind: 'response', id: data.id, ok: true, value });
             return;
         }
-        if (data.method === 'assistantCard') {
-            const card = await call('assistantCard');
-            const result = await tavernService.importCharacterCard(card.card, card.png);
-            post({ kind: 'response', id: data.id, ok: true, value: result });
-            return;
-        }
         if (!['generate', 'prepare'].includes(data.method)) throw new Error('不支持的酒馆操作');
         if (!Array.isArray(data.payload?.messages) || !data.payload.messages.length) throw new Error('生成提示词为空');
         const messages = data.payload.messages.map(message => ({ role: ['system','user','assistant'].includes(message.role) ? message.role : 'user', content: String(message.content || '') }));
@@ -291,6 +285,7 @@ export function onEnable() {
             if (operation === 'import') return call('import', payload);
             if (operation === 'export') return call('export', payload);
             if (operation === 'library.read') return call('libraryRead', payload);
+            if (operation === 'assistantCard') return call('assistantCard', payload);
             throw new Error('工坊端不支持的协作操作：' + operation);
         },
     });
