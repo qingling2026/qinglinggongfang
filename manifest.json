@@ -1,0 +1,15 @@
+{
+  "display_name": "清皊角色工坊",
+  "loading_order": 110,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "清皊",
+  "version": "0.1.0",
+  "homePage": "https://github.com/qingling2026/qinglinggongfang",
+  "minimum_client_version": "1.16.0",
+  "auto_update": false,
+  "description": "完整角色工坊：生成器、资料库、创作中心和我的助理，可使用酒馆当前文本连接。",
+  "hooks": { "enable": "onEnable", "disable": "onDisable" }
+}

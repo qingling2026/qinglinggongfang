@@ -1,0 +1,28 @@
+#qingli-workshop-dialog{color:var(--SmartThemeBodyColor,#ececec);background:var(--SmartThemeBlurTintColor,#242424);border:1px solid var(--SmartThemeBorderColor,#666);border-radius:8px;width:calc(100vw - 32px);max-width:1440px;height:calc(100dvh - 32px);max-height:calc(100dvh - 32px);padding:0;box-sizing:border-box;overflow:hidden}
+#qingli-workshop-dialog::backdrop{background:rgba(0,0,0,.5)}
+#qingli-workshop-dialog *{box-sizing:border-box;letter-spacing:0}
+#qingli-workshop-dialog .qw-shell{height:100%;display:flex;flex-direction:column;min-width:0}
+#qingli-workshop-dialog .qw-header{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:8px 12px;border-bottom:1px solid var(--SmartThemeBorderColor,#666)}
+#qingli-workshop-dialog .qw-header strong{font-size:15px;flex:1;min-width:0}
+#qingli-workshop-dialog .qw-header select{width:auto;max-width:190px;height:34px;margin:0;font-size:12px}
+#qingli-workshop-dialog .menu_button{margin:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;border-radius:4px;white-space:normal}
+#qingli-workshop-dialog .qw-header button{flex-shrink:0;min-width:34px}
+#qingli-workshop-dialog .qw-frame{width:100%;flex:1;min-height:0;border:0;background:#fff}
+#qingli-workshop-dialog .qw-status{min-height:25px;flex-shrink:0;padding:4px 12px;font-size:11px;overflow-wrap:anywhere;border-top:1px solid var(--SmartThemeBorderColor,#666)}
+#qingli-workshop-dialog .qw-error{color:#ffb1b1}
+#qingli-workshop-dialog .qw-assets{padding:10px 12px;max-height:48%;overflow:auto;flex-shrink:0;border-bottom:1px solid var(--SmartThemeBorderColor,#666)}
+#qingli-workshop-dialog [hidden]{display:none!important}
+#qingli-workshop-dialog .qw-asset-row{display:flex;align-items:end;gap:8px;margin-bottom:9px}
+#qingli-workshop-dialog .qw-asset-row label{flex:1;min-width:0;font-size:12px}
+#qingli-workshop-dialog .qw-asset-row select{display:block;width:100%;margin:4px 0 0;height:34px;font-size:12px}
+#qingli-workshop-dialog .qw-buttons{display:flex;gap:6px;flex-wrap:wrap}
+#qingli-workshop-dialog .qw-context-options{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px}
+#qingli-workshop-dialog .qw-context-options label{display:flex;align-items:center;gap:5px}
+#qingli-workshop-dialog .qw-context-summary{font-size:11px;opacity:.8;margin:8px 0}
+#qingli-workshop-dialog [data-context-preview] pre{max-height:200px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+#qingli-workshop-dialog .qw-goal{display:block;font-size:12px}
+#qingli-workshop-dialog .qw-goal textarea{display:block;width:100%;margin-top:5px;resize:vertical;font:inherit}
+#qingli-workshop-dialog .qw-generator-buttons{margin:8px 0 14px}
+#qingli-workshop-settings small{display:block;margin:6px 0;color:var(--SmartThemeQuoteColor,#bbb)}
+html.qingli-workshop-open{overflow:hidden!important}
+@media(max-width:600px){#qingli-workshop-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}#qingli-workshop-dialog .qw-header{flex-wrap:wrap;gap:6px;padding:8px}#qingli-workshop-dialog .qw-header strong{font-size:14px}#qingli-workshop-dialog .qw-header select{max-width:140px}#qingli-workshop-dialog .qw-assets-toggle span{display:none}#qingli-workshop-dialog .qw-asset-row{flex-wrap:wrap}#qingli-workshop-dialog .qw-asset-row label{flex-basis:100%}#qingli-workshop-dialog .qw-status{padding-bottom:max(4px,env(safe-area-inset-bottom))}}

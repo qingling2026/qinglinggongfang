@@ -1,0 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
+for(const name of [manifest.js,manifest.css,'bridge.js','storage.js','generation.js','tavern-context.js','app/index.html','app/styles.css','app/tavern-export.js','app/library-search.js']){
+    if(!name||!fs.statSync(path.join(root,name)).isFile())throw Error('Missing extension file: '+name);
+    if(/\.(?:js|mjs)$/.test(name)){
+        const result=spawnSync(process.execPath,['--check',path.join(root,name)],{encoding:'utf8'});
+        if(result.status!==0)throw Error(result.stderr||'Invalid JavaScript: '+name);
+    }
+}
+const html=fs.readFileSync(path.join(root,'app/index.html'),'utf8');
+let scripts=0;
+for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+    new vm.Script(match[1],{filename:'app/index.html-script-'+(++scripts)});
+}
+if(!html.includes('../storage.js')||!html.includes('../bridge.js'))throw Error('Missing extension bridge');
+if(html.includes("navigator.serviceWorker.register('./service-worker.js')"))throw Error('Unexpected PWA registration');
+console.log('Extension manifest, JavaScript and '+scripts+' app script tags passed');
