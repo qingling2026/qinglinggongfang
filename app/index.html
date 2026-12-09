@@ -1460,6 +1460,7 @@ function renderStyleGenerator(){
     </section>
   </div>`;
   $('genBar').innerHTML='';
+  window.qingliStyleWorkspace?.restore();
 }
 function styleSelectedAxesText(){
   const a=[...document.querySelectorAll('#styleAxes .tag.on')].map(x=>x.textContent.trim());
@@ -9156,7 +9157,13 @@ button, [role="button"], a, input, textarea, select,
     };
     function archives(){try{return JSON.parse(localStorage.getItem(STORE_KEY)||'[]')}catch(e){return []}}
     function saveArchives(arr){localStorage.setItem(STORE_KEY,JSON.stringify(arr));}
-    window.saveHtmlGenArchive=function(){saveHtmlGenDraft(); const html=el('htmlGenCode')?.value||''; const item={id:'hg_'+Date.now(),title:val('htmlGenTheme')||'未命名HTML卡',trigger:val('htmlGenTrigger'),createdAt:new Date().toLocaleString(),html,draft:JSON.parse(JSON.stringify(state.htmlGenDraft||{}))}; const arr=archives(); arr.unshift(item); saveArchives(arr.slice(0,80)); renderHtmlGenArchives(); say('已保存到HTML存档');};
+    window.saveHtmlGenArchive=async function(){
+      saveHtmlGenDraft();const html=el('htmlGenCode')?.value||'';if(!html.trim())throw Error('没有可保存的 HTML');
+      const item={id:'hg_'+crypto.randomUUID(),type:'htmlgen',title:val('htmlGenTheme')||'未命名HTML卡',trigger:val('htmlGenTrigger'),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),html,fullContent:html,draft:JSON.parse(JSON.stringify(state.htmlGenDraft||{}))};
+      state.library.unshift(item);
+      try{await window.qingliLibraryPersistenceV26.persistLibrary(item.id);const stored=await window.qingliLibraryPersistenceV26.getAll();if(!stored.some(row=>row.id===item.id&&row.fullContent===html))throw Error('HTML 保存回读不一致');const arr=archives();arr.unshift(item);saveArchives(arr.slice(0,80));saveState();renderHtmlGenArchives();say('已保存到资料库和 HTML 存档');return item}
+      catch(error){state.library=state.library.filter(row=>row.id!==item.id);await window.qingliLibraryPersistenceV26.deleteOne(item.id);throw error}
+    };
     window.renderHtmlGenArchives=function(){const box=el('htmlGenArchiveList'); if(!box)return; const arr=archives(); if(!arr.length){box.innerHTML='<div class="small">暂无 HTML 生成器存档。</div>';return;} box.innerHTML=arr.map((it,i)=>`<div class='libItem'><h4>${esc(it.title)}</h4><p>${esc(it.createdAt)}${it.trigger?'｜触发：'+esc(it.trigger):''}｜HTML ${it.html?it.html.length:0} 字</p><div class='btns'><button class='action' onclick='loadHtmlGenArchive(${i})'>载入</button><button class='action green' onclick='exportHtmlGenArchive(${i})'>导出JSON</button><button class='action danger' onclick='deleteHtmlGenArchive(${i})'>删除</button></div></div>`).join('');};
     window.loadHtmlGenArchive=function(i){const it=archives()[i]; if(!it)return; state.htmlGenDraft=it.draft||{}; loadDraft(); say('已载入存档');};
     window.deleteHtmlGenArchive=function(i){const arr=archives(); arr.splice(i,1); saveArchives(arr); renderHtmlGenArchives(); say('已删除存档');};
@@ -13113,7 +13120,7 @@ try{
   function compactState(){
     const copy=Object.assign({},state,{library:[]});
     // Project drafts and complete generation checkpoints live in IndexedDB, not localStorage.
-    if(window.qingliProjectStore){delete copy.workshopProjects;delete copy.generatorSessions;}
+    if(window.qingliProjectStore){delete copy.workshopProjects;delete copy.generatorSessions;for(const key of window.qingliStyleWorkspace?.keys||[])delete copy[key];}
     // 助理数据单独持久化，主状态不再重复携带聊天、人设和挂载资源。
     delete copy.assistantData;
     if(String(copy.currentOutput||'').length>180000)copy.currentOutput='【内容较大，已仅保存在资料库/页面内存中】';
@@ -17927,7 +17934,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   function getSession(kind,forceReset){
     const s=getState();if(!s)return {kind,rounds:[],coveredUntil:0,total:0,currentOutput:''};
     s.focusedExtractSessions=s.focusedExtractSessions||{};
-    const src=imported(kind),sourceKey=hashSource(src),old=outputText(kind);
+    const src=imported(kind),sourceKey=hashSource(src)+(kind==='persona'?'|'+val('characterExtractName'):''),old=outputText(kind);
     let sess=s.focusedExtractSessions[kind];
     if(forceReset||!sess||((sess.sourceKey&&sess.sourceKey!==sourceKey)||(!sess.sourceKey&&sess.total&&sess.total!==src.length))){
       sess={kind,sourceKey,total:src.length,coveredUntil:0,rounds:[],currentOutput:'',createdAt:new Date().toISOString()};
@@ -18008,7 +18015,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   function upsert(kind,silent){
     const s=getState(),content=outputText(kind);if(!s||!content||isPlaceholder(content)){if(!silent)say('还没有可保存的'+label(kind)+'结果');return null}
     s.library=Array.isArray(s.library)?s.library:[];const sess=getSession(kind),key='style_extract_'+kind+'_'+hashSource(imported(kind))+(kind==='persona'?'_'+val('characterExtractName'):'');
-    let item=s.library.find(x=>x.id===sess.libraryId)||s.library.find(x=>x.meta?.extractSessionKey===key),created=false;
+    let item=s.library.find(x=>x.id===sess.libraryId&&x.meta?.extractSessionKey===key)||s.library.find(x=>x.meta?.extractSessionKey===key),created=false;
     const now=new Date().toISOString(),type={style:'style',world:'world',persona:'character',plot:'story'}[kind],title=titleFor(kind);
     const data={type,title,summary:typeof summarize==='function'?summarize(content,280):content.slice(0,280),fullContent:content,source:'文风生成器·小说'+label(kind)+'提取',snapshot:{app:'stylegen',type,title,form:typeof getFormValues==='function'&&q('appContent')?getFormValues(q('appContent')):{},prompt:s.currentPrompt||'',output:content},meta:{...item?.meta,extractSessionKey:key,extractKind:kind,sourceHash:hashSource(imported(kind))},updatedAt:now};
     if(item)Object.assign(item,data);else{item={id:typeof uid==='function'?uid(type):type+'_'+Date.now(),...data,createdAt:now};s.library.unshift(item);created=true}
@@ -18373,13 +18380,17 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     for(const endpoint of endpointList){
       for(let attempt=0;attempt<maxAttempts;attempt++){
         if(opts?.signal?.aborted)throw new DOMException('已取消请求','AbortError');
-        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),opts?.timeout||120000);
-        const abortRequest=()=>controller.abort();
+        const controller=new AbortController();let timedOut=false;
+        const timeout=opts?.timeout||120000,resetTimeout=()=>{clearTimeout(timer);timer=setTimeout(()=>{timedOut=true;controller.abort(new DOMException('接口长时间未返回数据，请检查模型响应或继续生成','TimeoutError'))},timeout)};
+        let timer;resetTimeout();
+        const abortRequest=()=>controller.abort(opts?.signal?.reason||new DOMException('已取消请求','AbortError'));
         opts?.signal?.addEventListener('abort',abortRequest,{once:true});
         try{
           if(opts?.signal?.aborted)throw new DOMException('已取消请求','AbortError');
           if(opts?.requestBudget){const budget=opts.requestBudget;if(budget.used>=budget.limit)throw new Error('本轮 AI 请求已达到上限');budget.used++}
-          const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.apiKey},body:JSON.stringify({model:s.model,messages:[{role:'user',content:prompt}],temperature:opts?.temperature??(wantsJson?.22:.72),stream:false}),signal:controller.signal});
+          const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.apiKey},body:JSON.stringify({model:s.model,messages:[{role:'user',content:prompt}],temperature:opts?.temperature??(wantsJson?.22:.72),stream:opts?.stream===true}),signal:controller.signal});
+          resetTimeout();
+          if(res.ok&&opts?.stream&&window.qingliTextResponse)return await window.qingliTextResponse.read(res,{onActivity:resetTimeout,onPartial:opts.onPartial,onResponse:opts.onResponse});
           const body=await res.text();
           if(!res.ok){
             lastErr=new Error(conciseError(res.status,body));
@@ -18392,7 +18403,8 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
           opts?.onResponse?.({finishReason:data?.choices?.[0]?.finish_reason||'',usage:data?.usage||null});
           return String(content);
         }catch(e){
-          clearTimeout(timer);lastErr=/expected pattern|Failed to parse URL|Invalid URL/i.test(String(e&&e.message||e))?new Error('API Base 地址格式不正确。请在设置中检查接口地址，不能包含中文引号、空格或网页路径。'):e;
+          clearTimeout(timer);lastErr=timedOut?new Error('接口连续 '+Math.round(timeout/1000)+' 秒未返回数据，已保留正文，可继续生成'):/expected pattern|Failed to parse URL|Invalid URL/i.test(String(e&&e.message||e))?new Error('API Base 地址格式不正确。请在设置中检查接口地址，不能包含中文引号、空格或网页路径。'):e;
+          if(timedOut)lastErr.name='TimeoutError';
           if(opts?.signal?.aborted)throw new DOMException('已取消请求','AbortError');
           if(/429|限流|rate.?limit|abort|timeout|network|fetch/i.test(e.message||'')&&attempt<maxAttempts-1){await sleep(retryDelay??([900,1800,3600,6200][attempt]||6200));continue}
           break;
@@ -21440,6 +21452,8 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
 <script src="tavern-export.js"></script>
 <script src="card-data.js"></script>
 <script src="project-state.js"></script>
+<script src="style-workspace.js"></script>
+<script src="text-response.js"></script>
 <script src="card-library.js"></script>
 <script src="generator-runtime.js"></script>
 <script src="project-workbench.js"></script>

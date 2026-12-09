@@ -52,11 +52,12 @@
         if (!url.startsWith(endpoint + '/')) {
             if (connected && mode === 'independent' && /\/chat\/completions(?:\?.*)?$/.test(url) && options.body) {
                 const body=JSON.parse(options.body),controller=new AbortController(),signal=options.signal||input?.signal;
-                const abort=()=>controller.abort();if(signal?.aborted)controller.abort();else signal?.addEventListener('abort',abort,{once:true});activeFetches.add(controller);
+                const abort=()=>controller.abort(signal?.reason||new DOMException('已取消生成','AbortError'));if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});activeFetches.add(controller);
                 const finish=()=>{activeFetches.delete(controller);signal?.removeEventListener('abort',abort)};
                 try{
                     const messages=Array.isArray(body.messages)?await request('prepare',{messages:body.messages},controller.signal):body.messages;
                     const response=await nativeFetch(input,{...options,signal:controller.signal,body:JSON.stringify({...body,messages})});
+                    response.qingliFinish=finish;
                     for(const name of ['text','json','arrayBuffer','blob']){const read=response[name].bind(response);response[name]=async(...args)=>{try{return await read(...args)}finally{finish()}}}
                     return response;
                 }catch(error){finish();throw error}
@@ -79,7 +80,7 @@
         },
         mode: () => applyMode(),
         connectionSettings(){return apiSettings(window.state.settings);},
-        cancelRequests(){for(const controller of activeFetches)controller.abort();activeFetches.clear();return {cancelled:true};},
+        cancelRequests(){for(const controller of activeFetches)controller.abort(new DOMException('用户已停止生成','AbortError'));activeFetches.clear();return {cancelled:true};},
         independent(payload) {
             independent = apiSettings(payload || {});
             localStorage.setItem(configKey, JSON.stringify({ mode, independent }));

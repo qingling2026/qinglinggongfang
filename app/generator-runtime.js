@@ -35,11 +35,27 @@
           '程序会直接拼接各次正文。前文未完成时，从中断处原样继续，勿重复前文、勿加续写标题。若仍需继续，在末尾单独写 [[QL_MORE]]；已完成则写 [[QL_DONE]]。标记不属于正文。',
           index+1<p.genMin?'至少还要后续调用，请按逻辑分工逐段输出，保留待补内容给下一次，不要重复改写全文。':'完成所有必要部分后停止，不要为了凑次数编造。',
           previous?'【已有正文，完整保留且不得复述】\n'+previous:''].filter(Boolean).join('\n\n');
-        let finish='';count++;const raw=await request(instruction,{signal,onResponse:meta=>{finish=meta.finishReason||''}});
+        let finish='',slot=-1,lastCheckpoint=0;count++;
+        const partial=value=>{
+          const piece=value.replace(/\[\[QL_(?:MORE|DONE)\]\]/g,'');if(!piece)return;
+          if(slot<0){slot=session.parts.length;session.parts.push(piece)}else session.parts[slot]=piece;
+          session.updatedAt=new Date().toISOString();onPartial(session.parts.join(''));
+          if(Date.now()-lastCheckpoint>800){lastCheckpoint=Date.now();save()}
+        };
+        let raw;
+        try{raw=await request(instruction,{signal,stream:true,onPartial:partial,onResponse:meta=>{finish=meta.finishReason||''}})}
+        catch(error){
+          session.complete=false;session.updatedAt=new Date().toISOString();save();await window.qingliProjectStore.flush();
+          const cancelled=signal?.aborted||error.name==='AbortError'&&!/signal is aborted|without reason/i.test(error.message||'');
+          const transient=error.name==='TimeoutError'||/timeout|超时|未返回数据|连接提前结束|network|fetch|terminated|signal is aborted|without reason|429|50[0234]/i.test(error.message||'');
+          if(!cancelled&&transient&&index+1<p.genMax){onProgress('接口中断，保留正文并使用第 '+(index+2)+'/'+p.genMax+' 次继续生成');continue}
+          if(error.name==='AbortError'&&/without reason/i.test(error.message||''))throw Error('接口连接中断，已保留收到的正文，可继续生成');
+          throw error;
+        }
         const more=/\[\[QL_MORE\]\]/.test(raw)||finish==='length',done=/\[\[QL_DONE\]\]/.test(raw);
         const piece=raw.replace(/\[\[QL_(?:MORE|DONE)\]\]/g,'');
         if(!piece.trim())throw Error('本次没有有效正文');
-        session.parts.push(piece);
+        if(slot<0)session.parts.push(piece);else session.parts[slot]=piece;
         session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more&&(done||finish!=='length');lastFinish=finish;
         onPartial(session.parts.join(''));save();await window.qingliProjectStore.flush();
         if(session.complete)break;

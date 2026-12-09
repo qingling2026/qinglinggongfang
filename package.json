@@ -1,13 +1,14 @@
 {
   "name": "qinglinggongfang",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "scripts": {
     "check": "node scripts/check.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
-    "test:cards": "node tests/card-library.mjs"
+    "test:cards": "node tests/card-library.mjs",
+    "test:community": "node tests/community-bugs.mjs"
   },
   "engines": { "node": ">=20" }
 }

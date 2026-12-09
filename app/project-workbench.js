@@ -18,7 +18,7 @@
     const data=store();if(!data.migrated){
       let legacy={};try{legacy=JSON.parse(localStorage.getItem('qingli_creation_center_projects_v1')||'{}')}catch{}
       for(const old of legacy.projects||[]){
-        if(data.projects.some(row=>row.id===old.id))continue;
+        if(data.projects.some(row=>row.id===old.id)||data.deletedProjectIds?.includes(old.id))continue;
         const p={id:old.id||uid('project'),name:old.name||'原创作项目',need:old.packageNeed||old.gapNeed||'',tasks:(old.tasks||[]).map(t=>({...t,status:t.status==='done'?'done':'pending'})),materialIds:[...new Set(old.refIds||[])],createdAt:old.createdAt||now(),updatedAt:old.updatedAt||now(),legacyId:old.id};
         const materials=[...(old.materials||[]),...Object.entries(old.archives||{}).flatMap(([app,rows])=>(Array.isArray(rows)?rows:[]).map(row=>({...row,app}))),...(old.chapters||[]).map(row=>({...row,app:'novel'})),...Object.entries(old.modules||{}).filter(([,v])=>trim(v)&&!/^待/.test(v)).map(([key,v])=>({id:'module-'+key,title:key,content:v,app:['world','plot','characters'].includes(key)?({world:'worldbook',plot:'story',characters:'character'}[key]):'integrated'})),...(old.storyPackage?[{id:'original-package',title:'原总剧情包',content:old.storyPackage,app:'integrated'}]:[])];
         const seen=new Set();for(const m of materials){if(!trim(m.content)||seen.has(m.content))continue;seen.add(m.content);const id='migrated-'+p.id+'-'+(m.id||uid('material'));let item=lib().find(row=>row.id===id);if(!item){item={id,type:m.app||'integrated',title:p.name+'-'+(labels[m.app]||'资料')+'-'+(m.title||'旧素材'),fullContent:m.content,projectId:p.id,sourceApp:'原创作中心迁移',createdAt:m.createdAt||now(),updatedAt:now()};lib().push(item)}p.materialIds.push(id)}
@@ -41,6 +41,7 @@
     const p=project();activate('creation','创作中心','分析需求、完成任务、组织素材，再融合为角色卡项目组合包。');
     q('appContent').innerHTML=`<div id="projectWorkshop" class="pwWorkspace"><section class="pwPanel"><div class="pwProjectBar"><select id="pwProject" aria-label="创作项目" onchange="qingliProjects.switchProject(this.value)"><option value="">选择项目</option>${store().projects.map(row=>`<option value="${row.id}" ${p?.id===row.id?'selected':''}>${esc(row.name)}</option>`).join('')}</select>${button('新建项目','qingliProjects.newProject()','primary')}${p?button('重命名','qingliProjects.renameProject()'):''}</div>${p?`<label for="pwNeed">创作需求 / 本次补充需求</label><textarea id="pwNeed" placeholder="写下故事、角色和希望补充的内容。后续可以修改需求，已有任务和资料会保留。" onchange="qingliProjects.saveNeed()">${esc(p.need)}</textarea><div class="pwActions">${button('AI 分析需求并补充任务','qingliProjects.analyze()','primary')}${button('手动添加任务','qingliProjects.addTask()')}</div>`:'<p class="pwEmpty">新建一个项目，或从下方导入现有角色卡。</p>'}</section>${p?`<section class="pwPanel"><h3>补充任务 <small>${p.tasks.filter(t=>t.status==='done').length}/${p.tasks.length}</small></h3>${taskHtml(p)}</section><section class="pwPanel"><div class="pwSectionHead"><h3>项目素材库 <small>${materials(p).length} 份</small></h3>${button('从资料库挂载','qingliProjects.mountDialog()')}</div><div class="pwActions">${button(p.fusion&&p.fusion.results.length<7?'继续融合项目（7 次）':'融合生成项目组合包（7 次）','qingliProjects.fuse()','primary')}${p.packageId?button('查看组合包',`qingliOpenLibraryDocument('${p.packageId}')`)+button('导出角色卡',`qingliTavern.open('${p.packageId}')`):''}</div><p class="pwHint">融合读取所有已挂载素材，保留角色、NPC、世界书分层、开场白和正则。普通资料仍可独立保存；角色卡导出仅使用项目组合包。</p>${materialHtml(p)}</section>`:''}
       <section class="pwPanel"><h3>导入酒馆角色卡</h3><p class="pwHint">支持 PNG / V2 / V3 JSON。整理为完整世界书、全部开场白、全部正则三份素材。世界书内的条目可直接编辑，也能按需分类另存。原始卡与未知扩展字段保留，正则默认只归档。</p><label>角色卡文件<input id="pwCardFile" type="file" accept=".png,.json"></label><label>聊天记忆 / 存档（可选）<input id="pwMemoryFile" type="file" accept=".json,.jsonl,.txt,.md"></label><label>关联的外部世界书（可选）<input id="pwBookFile" type="file" accept=".json"></label>${button('解析并导入为新项目','qingliProjects.importFromForm()','primary')}</section><div id="pwStatus" class="pwStatus" role="status">${busy?'任务正在处理…':esc(p?.lastStatus||'已就绪')}</div></div>`;
+    if(p)q('projectWorkshop').querySelector('.pwProjectBar').insertAdjacentHTML('beforeend',button('删除项目','qingliProjects.deleteProject()','danger'));
     setBusy(busy);
   }
   function setBusy(value,message){busy=value;const root=q('projectWorkshop');if(root){root.querySelectorAll('button,select,input,textarea').forEach(el=>el.disabled=value);root.setAttribute('aria-busy',String(value))}if(message&&q('pwStatus'))q('pwStatus').textContent=message}
@@ -51,6 +52,12 @@
   function newProject(){collect();const el=dialog('新建项目','<label>项目名称<input id="pwNameInput" maxlength="100" required placeholder="例如：凡人修仙"></label>',box=>{makeProject(box.querySelector('input').value);render()});el.querySelector('input').focus()}
   function renameProject(){const p=collect();if(!p)return;dialog('重命名项目',`<label>项目名称<input maxlength="100" required value="${esc(p.name)}"></label>`,async box=>{p.name=trim(box.querySelector('input').value);for(const item of materials(p)){if(item.projectId===p.id&&item.projectOriginalTitle)item.title=materialTitle(p,item.type,item.projectOriginalTitle)}await persist();render()})}
   function switchProject(id){if(busy)return;collect();store().activeId=id;save();render()}
+  async function deleteProject(){
+    if(busy||runtime().busy)return notify('请等待当前任务完成后再删除项目');
+    const p=project();if(!p||!confirm('删除项目《'+p.name+'》及其任务？资料库中的素材和组合包会保留。'))return;
+    const data=store(),previous=clone(data);data.deletedProjectIds=[...new Set([...(data.deletedProjectIds||[]),p.id])];data.projects=data.projects.filter(row=>row.id!==p.id);data.activeId=data.projects[0]?.id||'';if(data.handoff?.projectId===p.id)data.handoff=null;
+    try{await window.qingliProjectStore.flush();save();render();notify('项目已删除，资料库素材和组合包已保留')}catch(error){window.state.workshopProjects=previous;save();notify('删除未完成：'+error.message)}
+  }
   function editTask(id,key,value){const task=project()?.tasks.find(t=>t.id===id);if(task&&['target','prompt'].includes(key)){task[key]=value;save()}}
   function addTask(){const p=collect();if(!p)return;dialog('手动添加任务',`<label>任务名称<input id="pwTaskName" required></label><label>生成器<select id="pwTaskTarget">${targets.map(t=>`<option value="${t}">${labels[t]}</option>`).join('')}</select></label><label>具体需求<textarea id="pwTaskPrompt" required></textarea></label>`,box=>{p.tasks.push({id:uid('task'),label:box.querySelector('#pwTaskName').value,target:box.querySelector('select').value,prompt:box.querySelector('textarea').value,status:'pending',createdAt:now()});save();render()})}
   function deleteTask(id){if(!confirm('删除该任务？已保存资料会保留。'))return;project().tasks=project().tasks.filter(t=>t.id!==id);save();render()}
@@ -227,7 +234,7 @@
     if(h?.targetApp===app){const same=lib().find(item=>item.projectId===h.projectId&&item.projectTaskId===h.taskId&&body(item)===window.state.currentOutput);if(same){await attachSaved(same,h);return same}}
     if(h?.targetApp===app&&h.savedId&&h.savedBody===window.state.currentOutput){const old=lib().find(item=>item.id===h.savedId);if(old){await attachSaved(old,h);return old}}
     const ids=new Set(lib().map(item=>item.id)),result=await base.apply(this,arguments),added=lib().filter(item=>!ids.has(item.id));
-    if(h?.targetApp===app)for(const item of added)await attachSaved(item,h);return result;
+    if(h?.targetApp===app){const returned=result?.id&&lib().find(item=>item.id===result.id);for(const item of [...new Map([...added,...(returned?[returned]:[])].map(item=>[item.id,item])).values()])await attachSaved(item,h)}return result;
   }}
   const previousOpen=window.openApp;
   window.openApp=function(app){
@@ -255,5 +262,5 @@
   const oldHome=window.renderHome;if(typeof oldHome==='function')window.renderHome=function(){const r=oldHome.apply(this,arguments);launchers();return r};
   launchers();const grid=q('appGrid');if(grid)new MutationObserver(launchers).observe(grid,{childList:true});
   for(const name of ['greeting','regex'])window.APPS[name]={title:labels[name]+'生成器',type:name,sections:[]};
-  window.qingliProjects={initialize,store,project,makeProject,render,newProject,renameProject,switchProject,saveNeed:collect,analyze,addTask,editTask,deleteTask,mountDialog,unmount,setCategory,openTask,saveBack,returnProject,fuse,importCard,importFromForm,saveDraft,generateSpecial,saveSpecial:()=>saveSpecial().catch(error=>notify(error.message)),testRegex,previewRegex,context,composePackage,validateRegex};
+  window.qingliProjects={initialize,store,project,makeProject,render,newProject,renameProject,deleteProject,switchProject,saveNeed:collect,analyze,addTask,editTask,deleteTask,mountDialog,unmount,setCategory,openTask,saveBack,returnProject,fuse,importCard,importFromForm,saveDraft,generateSpecial,saveSpecial:()=>saveSpecial().catch(error=>notify(error.message)),testRegex,previewRegex,context,composePackage,validateRegex};
 })();

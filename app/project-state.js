@@ -7,11 +7,12 @@
   const ready=(async()=>{
     await originalWait?.();const stored=await transact('readonly',store=>store.get('current'));
     if(stored){if(!window.state.workshopProjects)window.state.workshopProjects=stored.projects;if(!window.state.generatorSessions)window.state.generatorSessions=stored.sessions}
+    if(stored?.style)Object.assign(window.state,stored.style);
     hydrated=true;
   })();
   function enqueue(){
     if(!hydrated)return ready.then(enqueue);
-    const snapshot={projects:structuredClone(window.state.workshopProjects||null),sessions:structuredClone(window.state.generatorSessions||null),savedAt:new Date().toISOString()};
+    const snapshot={projects:structuredClone(window.state.workshopProjects||null),sessions:structuredClone(window.state.generatorSessions||null),style:structuredClone(Object.fromEntries((window.qingliStyleWorkspace?.keys||[]).filter(key=>key in window.state).map(key=>[key,window.state[key]]))),savedAt:new Date().toISOString()};
     chain=chain.catch(()=>{}).then(()=>transact('readwrite',store=>store.put(snapshot,'current'))).then(()=>{lastError=null},error=>{lastError=error;console.error('项目状态未能保存',error);throw error});
     // Keep an observed rejection while preserving flush()'s error for the owning operation.
     chain.catch(()=>{});return chain;

@@ -6,10 +6,10 @@
   "js": "index.js",
   "css": "style.css",
   "author": "清皊",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "homePage": "https://github.com/qingling2026/qinglinggongfang",
   "minimum_client_version": "1.16.0",
   "auto_update": false,
-  "description": "完整角色工坊：生成器、资料库、创作中心和我的助理，可使用酒馆当前文本连接。",
+  "description": "完整角色工坊：生成器、资料库、创作中心和我的助理，自定义文本接口并可引用酒馆资料。",
   "hooks": { "enable": "onEnable", "disable": "onDisable" }
 }

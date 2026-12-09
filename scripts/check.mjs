@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
-for(const name of [manifest.js,manifest.css,'bridge.js','storage.js','generation.js','tavern-context.js','tavern-service.js','tavern-projects.js','workshop-controller.js','workshop-ui.js','workshop.css','app/index.html','app/styles.css','app/tavern-export.js','app/library-search.js','app/card-data.js','app/project-state.js','app/card-library.js','app/generator-runtime.js','app/project-workbench.js']){
+for(const name of [manifest.js,manifest.css,'bridge.js','storage.js','generation.js','tavern-context.js','tavern-service.js','tavern-projects.js','workshop-controller.js','workshop-ui.js','workshop.css','app/index.html','app/styles.css','app/tavern-export.js','app/library-search.js','app/card-data.js','app/project-state.js','app/card-library.js','app/style-workspace.js','app/text-response.js','app/generator-runtime.js','app/project-workbench.js']){
     if(!name||!fs.statSync(path.join(root,name)).isFile())throw Error('Missing extension file: '+name);
     if(/\.(?:js|mjs)$/.test(name)){
         const result=spawnSync(process.execPath,['--check',path.join(root,name)],{encoding:'utf8'});
