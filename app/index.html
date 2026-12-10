@@ -890,6 +890,7 @@ function initHome(){
     ['preset','🗂️','pinkIcon','预设库','世界书/User/角色等文案预设','预设'],
     ['library','📚','greenIcon','资料库','保存/导入/导出所有资料','资料'],
     ['appearance','🖼️','pinkIcon','外观','自定义应用图标、壁纸与界面配色','主题'],
+    ['tutorial','📖','greenIcon','教程索引','按步骤查看工坊图文教程','11 步'],
     ['settings','⚙️','creamIcon','设置中心','API / 模型 / 世界书','设置']
   ];
   $('appGrid').innerHTML=apps.map(a=>`<button class="appCard" data-app="${a[0]}" onclick="openApp('${a[0]}')"><div class="appIcon ${a[2]}" data-default-icon="${a[1]}">${a[1]}</div><div class="appName">${a[3]}</div><div class="appDesc">${a[4]}</div><div class="appBadge">${a[5]}</div></button>`).join('');
@@ -913,6 +914,7 @@ function openApp(name){
   else if(name==='preset'){$('presetScreen').classList.add('active'); renderPresetLibrary(); setTab('home');}
   else if(name==='settings'){$('settingsScreen').classList.add('active'); renderSettings(); setTab('settings');}
   else if(name==='appearance'){$('appScreen').classList.add('active'); renderAppearance(); setTab('home');}
+  else if(name==='tutorial'){$('appScreen').classList.add('active'); window.qingliTutorials.render(); setTab('home');}
   else if(name==='novel'){$('appScreen').classList.add('active'); renderNovelGenerator(); setTab('home');}
   else if(name==='stylegen'){$('appScreen').classList.add('active'); renderStyleGenerator(); setTab('home');}
   else if(name==='beauty'){$('appScreen').classList.add('active'); renderBeautyGenerator(); setTab('home');}
@@ -2839,7 +2841,7 @@ function renderNovelLibraryGroupedHtml(list){
     const chapterRows=chapters.map(item=>{
       const m=item.__novelMeta;
       const date=item.updatedAt||item.createdAt||'';
-      return `<details class="libItem libDetail novelChapterItem"><summary class="libSummary"><div><div class="libTitleRow"><span class="libSummaryTitle">第${m.chapterNo}章｜${escapeHtml(m.chapterTitle)}</span><button class="libEditNameBtn" onclick="event.preventDefault();event.stopPropagation();editLibraryTitle('${item.id}')">改名</button><button class="libEditNameBtn libDeleteNameBtn" onclick="event.preventDefault();event.stopPropagation();deleteItem('${item.id}')">删除</button></div><div class="libSummaryMeta"><span class="pill">✍️ 小说生成器</span><span class="pill">${date?new Date(date).toLocaleString():''}</span></div></div><span class="libArrow">›</span></summary><div class="libBody"><div class="libFull">${escapeHtml(item.fullContent||item.summary||'')}</div><div class="btns"><button class="action soft" onclick="viewItem('${item.id}')">查看</button><button class="action" onclick="restoreItem('${item.id}')">恢复编辑</button><button class="action" onclick="exportItem('${item.id}','txt')">TXT</button><button class="action" onclick="exportItem('${item.id}','doc')">Word</button><button class="action" onclick="exportItem('${item.id}','md')">MD</button><button class="action" onclick="exportItem('${item.id}','html')">HTML</button><button class="action" onclick="exportItem('${item.id}','json')">JSON</button><button class="action danger" onclick="deleteItem('${item.id}')">删除</button></div></div></details>`;
+      return `<details class="libItem libDetail novelChapterItem ${(state.librarySelectedIds||[]).includes(item.id)?'selected':''}" data-library-id="${item.id}"><summary class="libSummary"><label class="librarySelect" title="选择本章" onclick="event.stopPropagation()"><input type="checkbox" aria-label="选择第${m.chapterNo}章" ${(state.librarySelectedIds||[]).includes(item.id)?'checked':''} onchange="toggleLibrarySelection('${item.id}',this.checked)"></label><div><div class="libTitleRow"><span class="libSummaryTitle">第${m.chapterNo}章｜${escapeHtml(m.chapterTitle)}</span><button class="libEditNameBtn" onclick="event.preventDefault();event.stopPropagation();editLibraryTitle('${item.id}')">改名</button><button class="libEditNameBtn libDeleteNameBtn" onclick="event.preventDefault();event.stopPropagation();deleteItem('${item.id}')">删除</button></div><div class="libSummaryMeta"><span class="pill">✍️ 小说生成器</span><span class="pill">${date?new Date(date).toLocaleString():''}</span></div></div><span class="libArrow">›</span></summary><div class="libBody"><div class="libFull">${escapeHtml(item.fullContent||item.summary||'')}</div><div class="btns"><button class="action soft" onclick="viewItem('${item.id}')">查看</button><button class="action" onclick="restoreItem('${item.id}')">恢复编辑</button><button class="action" onclick="exportItem('${item.id}','txt')">TXT</button><button class="action" onclick="exportItem('${item.id}','doc')">Word</button><button class="action" onclick="exportItem('${item.id}','md')">MD</button><button class="action" onclick="exportItem('${item.id}','html')">HTML</button><button class="action" onclick="exportItem('${item.id}','json')">JSON</button><button class="action danger" onclick="deleteItem('${item.id}')">删除</button></div></div></details>`;
     }).join('');
     return `<details class="libItem libDetail novelProjectGroup"><summary class="libSummary"><div><div class="libTitleRow"><span class="libSummaryTitle">📖 ${escapeHtml(novelName)}</span><button class="libEditNameBtn" onclick="event.preventDefault();event.stopPropagation();continueNovelProjectFromLibrary('${escapeHtml(novelName)}')">整本续写</button></div><div class="libSummaryMeta"><span class="pill">共 ${chapters.length} 章</span><span class="pill">第${first.__novelMeta.chapterNo}章 - 第${latest.__novelMeta.chapterNo}章</span><span class="pill">最新：${escapeHtml(latest.__novelMeta.chapterTitle)}</span></div></div><span class="libArrow">›</span></summary><div class="libBody"><div class="desc">章节已按序号上下排列。点开单章可查看正文、恢复编辑或导出。</div><div class="novelChapterList">${chapterRows}</div></div></details>`;
   }).join('');
@@ -2852,6 +2854,14 @@ function renderNormalLibraryListHtml(list){
   }).join('')||'<div class="libraryEmpty"><b>这里还没有符合条件的资料</b><span>可以调整筛选条件，或从上方导入文件。</span></div>';
 }
 
+function libraryResults(){
+  const filter=normalizeType(state.libraryFilter||'all'),safeFilter=filter==='world'?'all':filter;
+  const query=String(state.libraryQuery||'').trim().toLowerCase(),sort=state.librarySort||'updated';
+  return state.library.filter(item=>(safeFilter==='all'||(safeFilter==='worldbook'?isWorldBookItem(item):normalizeType(item.type)===safeFilter))&&(!query||[item.title,item.name,item.type,item.sourceApp,item.summary,item.fullContent].some(value=>String(value||'').toLowerCase().includes(query))))
+    .sort((a,b)=>sort==='title'?String(a.title||'').localeCompare(String(b.title||''),'zh-CN'):sort==='size'?String(b.fullContent||'').length-String(a.fullContent||'').length:String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
+}
+function selectAllLibraryResults(){state.librarySelectedIds=libraryResults().map(item=>item.id);renderLibrary()}
+function clearLibrarySelection(){state.librarySelectedIds=[];renderLibrary()}
 function renderLibrary(){
   const labels={all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合',worldbook:'世界书',style:'文风',novel:'小说',beauty:'美化',skill:'Skills'};
   const types=['projectpack','all','worldbook','user','character','npc','ensemble','story','greeting','regex','memory','novel','style','integrated','beauty','skill'];
@@ -2859,14 +2869,16 @@ function renderLibrary(){
   const currentFilter=normalizeType(state.libraryFilter||'all');
   const safeFilter=currentFilter==='world'?'all':currentFilter;
   if(currentFilter==='world')state.libraryFilter='all';
-  const query=String(state.libraryQuery||'').trim().toLowerCase(),sort=state.librarySort||'updated';
+  const sort=state.librarySort||'updated';
   const counts=Object.fromEntries(types.map(type=>[type,state.library.filter(item=>type==='all'||(type==='worldbook'?isWorldBookItem(item):normalizeType(item.type)===type)).length]));
-  let list=state.library.filter(x=>(safeFilter==='all'||(safeFilter==='worldbook'?isWorldBookItem(x):normalizeType(x.type)===safeFilter))&&(!query||[x.title,x.name,x.type,x.sourceApp,x.summary,x.fullContent].some(value=>String(value||'').toLowerCase().includes(query))));
-  list=list.slice().sort((a,b)=>sort==='title'?String(a.title||'').localeCompare(String(b.title||''),'zh-CN'):sort==='size'?String(b.fullContent||'').length-String(a.fullContent||'').length:String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
+  const list=libraryResults(),validIds=new Set(state.library.map(item=>item.id));
+  state.librarySelectedIds=[...new Set(state.librarySelectedIds||[])].filter(id=>validIds.has(id));
   const selectedCount=(state.librarySelectedIds||[]).length;
+  const visibleIds=new Set(list.map(item=>item.id)),hiddenSelected=state.librarySelectedIds.filter(id=>!visibleIds.has(id)).length;
+  const selectionHtml=`<section class="librarySelectionBar" aria-label="批量选择"><div><button id="librarySelectAll" type="button" onclick="selectAllLibraryResults()" ${list.length?'':'disabled'}>全选当前结果</button><button id="libraryClearSelection" type="button" onclick="clearLibrarySelection()" ${selectedCount?'':'disabled'}>取消选择</button></div><span role="status">已选 ${selectedCount} 项${hiddenSelected?'（其他筛选下 '+hiddenSelected+' 项）':''}</span></section>`;
   const toolsHtml=`<section class="libraryToolbar"><div class="librarySearch"><span>⌕</span><input id="librarySearch" value="${escapeHtml(state.libraryQuery||'')}" placeholder="搜索标题、正文、类型或来源" oninput="setLibraryQuery(this.value)"><button title="清空搜索" onclick="setLibraryQuery('')">×</button></div><select onchange="setLibrarySort(this.value)" aria-label="排序"><option value="updated" ${sort==='updated'?'selected':''}>最近更新</option><option value="title" ${sort==='title'?'selected':''}>按标题</option><option value="size" ${sort==='size'?'selected':''}>按字数</option></select><button onclick="toggleLibraryImport()">导入</button><button onclick="exportLibrary()">备份</button><button onclick="qingliTavern.open()">合成酒馆角色卡</button><button onclick="qingliTavern.open(null,'book')">酒馆世界书</button><button class="danger" onclick="batchDeleteLibrary()" ${selectedCount?'':'disabled'}>删除所选${selectedCount?' '+selectedCount:''}</button></section><section id="libraryImportPanel" class="libraryImportPanel ${state.libraryImportOpen?'open':''}"><div><label>导入类目</label><select id="localImportType">${importTypes.map(t=>`<option value="${t}">${labels[t]}</option>`).join('')}</select></div><div><label>选择资料文件</label><input id="importTypedFiles" type="file" multiple accept=".json,.md,.txt,.csv,.doc,.docx,.html,.htm,.pdf,.xls,.xlsx" onchange="importTypedFiles(event)"></div><div class="libraryImportActions"><button onclick="importLibraryClick()">导入完整备份</button><input id="importLib" class="hidden" type="file" accept=".json" onchange="importLibrary(event)"><button class="danger" onclick="clearLibrary()">清空资料库</button></div></section>`;
   const listHtml = safeFilter==='novel' ? renderNovelLibraryGroupedHtml(list) : renderNormalLibraryListHtml(list);
-  $('libraryContent').innerHTML=`<section class="libraryOverview"><div><b>${state.library.length}</b><span>全部资料</span></div><div><b>${list.length}</b><span>当前结果</span></div><div><b>${state.library.reduce((sum,item)=>sum+String(item.fullContent||'').length,0).toLocaleString()}</b><span>总字数</span></div></section>${window.qingliRenderLibraryIndex?window.qingliRenderLibraryIndex():''}${toolsHtml}<div class="filterTabs libraryFilters">${types.map(t=>`<button class="${safeFilter===t?'active':''}" onclick="setLibraryFilter('${t}')">${labels[t]} <small>${counts[t]}</small></button>`).join('')}</div><div class="libList libraryAssetGrid">${listHtml}</div>`;
+  $('libraryContent').innerHTML=`<section class="libraryOverview"><div><b>${state.library.length}</b><span>全部资料</span></div><div><b>${list.length}</b><span>当前结果</span></div><div><b>${state.library.reduce((sum,item)=>sum+String(item.fullContent||'').length,0).toLocaleString()}</b><span>总字数</span></div></section>${window.qingliRenderLibraryIndex?window.qingliRenderLibraryIndex():''}${toolsHtml}${selectionHtml}<div class="filterTabs libraryFilters">${types.map(t=>`<button class="${safeFilter===t?'active':''}" onclick="setLibraryFilter('${t}')">${labels[t]} <small>${counts[t]}</small></button>`).join('')}</div><div class="libList libraryAssetGrid">${listHtml}</div>`;
 }
 function setLibraryQuery(value){state.libraryQuery=value;renderLibrary();const input=$('librarySearch');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}}
 function setLibrarySort(value){state.librarySort=value;saveState();renderLibrary()}
@@ -14357,6 +14369,7 @@ console.log('清皊 V31：USER年龄段已改为成人年龄气质段，原USER�
       ['preset','🗂️','pinkIcon','预设库','世界书/User/角色等文案预设','预设'],
       ['library','📚','greenIcon','资料库','保存/导入/导出所有资料','资料'],
       ['appearance','🖼️','pinkIcon','外观','自定义应用图标、壁纸与界面配色','主题'],
+      ['tutorial','📖','greenIcon','教程索引','按步骤查看工坊图文教程','11 步'],
       ['settings','⚙️','creamIcon','设置中心','API / 模型 / 世界书','设置']
     ];
     grid.innerHTML=apps.map(a=>`<button class="appCard" data-app="${a[0]}" onclick="openApp('${a[0]}')"><div class="appIcon ${a[2]}" data-default-icon="${a[1]}">${a[1]}</div><div class="appName">${a[3]}</div><div class="appDesc">${a[4]}</div><span class="appBadge">${a[5]}</span></button>`).join('');
@@ -21457,6 +21470,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
 <script src="card-library.js"></script>
 <script src="generator-runtime.js"></script>
 <script src="project-workbench.js"></script>
+<script src="tutorials.js"></script>
 <script src="../bridge.js"></script>
 </body>
 </html>
