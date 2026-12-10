@@ -384,7 +384,7 @@ export function onEnable() {
     const settingsContainer = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (settingsContainer && !document.getElementById('qingli-workshop-settings')) {
         const node = document.createElement('div'); node.id = 'qingli-workshop-settings'; node.className = 'extension_container';
-        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.5 · 工坊 4.2（8.9.6）</small></div></div>';
+        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.6 · 工坊 4.2（8.9.7）</small></div></div>';
         node.querySelector('button').onclick = open; settingsContainer.appendChild(node);
     }
     const menu = document.getElementById('extensionsMenu');

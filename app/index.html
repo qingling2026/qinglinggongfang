@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
 <link rel="stylesheet" href="./styles.css" />
+<link rel="stylesheet" href="./announcement.css?v=42.1" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -71,78 +72,66 @@ body.qingliSillyTavern #installBtn{display:none!important}
 <div class="toast" id="toast"></div>
 
 <div class="announcementMask" id="announcementMask" role="dialog" aria-modal="true" aria-labelledby="announcementTitle">
-  <div class="announcementBox">
-    <div class="announcementTop">
-      <div class="announcementIcon">✨</div>
-      <h2 id="announcementTitle">清皊工坊4.2更新</h2>
-    </div>
-
-    <div id="announcementContent" class="announcementProse">这个应用/插件真的很奶，写卡/人设乃人必备（因为作者是个写卡乃人），根据已有角色卡创作一个契合的角色/user/npc/剧情只需要几分钟，搭建一篇小说的框架也只需要十几分钟，试一试不烧心。
-
-它的核心功能就两点：
-
-1. 根据已有角色卡，生成你要的 user/角色/npc/世界观和剧情等等。
-2. 或者根据你的一个想法，给你制作完整角色卡。
-
-🌟用法一：
-
-在创作工坊导入已有角色卡。角色卡会被自动解析成为“世界书”“开场白”和“正则”。
-
-然后，你在需求框比如填写：“基于导入角色卡继续创作，保持原有设定。补充 user 人设，并且增加几个有魅力的男女角色，和一些 npc。”
-
-然后点击 ai 分析生成补充任务，然后 ai 会给你生成补充的任务。
-
-你点击任务后，自动跳转各个生成器，自动挂载好角色卡和已有信息。
-
-你只需要调一下角色名字，然后点击 ai 智能匹配标签，很快就可以给你匹配好所有分层标签。
-
-你要修改可以修改；不改，就直接生成。这样一个角色就生成好了。
-
-点击保存，这个角色/世界观就会保存到角色卡。
-
-我很喜欢用这个生成 user 和 user 的恋人，还有 npc 等等。
-
-🌟用法二
-如果你想原创一张角色卡，那么省略掉导入角色卡的步骤，直接填写你的创作需求就可以。
-
-必看使用用法图片讲解在教程索引APP
-————————————————————
-工坊已有应用功能介绍：
-• 世界观：生成时代背景、地理、势力、种族、能力体系、社会规则、禁忌和暗线。
-• 单角色：细化身份、外貌、性格、经历、欲望、弱点、能力、关系和说话习惯，也支持非人角色。
-• USER：制作自己的代入人设，补充身份背景、外貌性格，以及与角色的关系。
-• NPC：按剧情需要生成配角，安排出场场景、掌握的线索、秘密、立场和后续用途。
-• 群像：一次设计多个人物，为每个人单独填写要求，再整理成员定位和关系网。
-• 剧情：梳理主线、支线、冲突、人物成长、阶段节奏和伏笔。
-• 综合：把已有世界观、人物和剧情融合起来，整理成统一的资料包。
-• 小说：挂载设定、人物、剧情和文风后，按章节要求生成或续写正文。
-
-📖 小说提取
-
-支持上传小说的 TXT、MD、DOCX，或直接粘贴原文：
-① 文风提取
-分析原文的语气、句式、节奏、对白、心理和场景描写，整理成后续写作可以参考的文风规则。可以指定使用场景、提取强度和需要避免的表达。
-② 世界观提取
-整理原文里的时代背景、世界规则、势力组织、地点、能力体系、禁忌与特殊概念。
-③ 角色人设提取
-输入人物姓名，提取这个人的身份、外貌、性格、经历、能力、人物关系和说话方式，也能填写自己想重点关注的内容。
-④ 剧情线提取
-梳理故事主线、支线、人物线、关系变化、时间线、暗线和伏笔，方便回顾剧情或准备续写。
-❤️本工坊专为酒馆和小手机用户制作，有多个版本自行选择❤️
-酒馆插件链接：<a href="https://github.com/qingling2026/qinglinggongfang" target="_blank" rel="noopener noreferrer">https://github.com/qingling2026/qinglinggongfang</a>
-网页版：<a href="https://juesegf.netlify.app/" target="_blank" rel="noopener noreferrer">https://juesegf.netlify.app/</a>
-安卓用户可以通过附件下载APK
-
-4.2版本优化
-1、HTML 保存后会正确完成项目任务。
-2、创作中心新增“删除项目”，保留资料库素材。
-3、修复酒馆插件桌面错位、顶部按钮竖排。
-4、文风原文和要求切页、刷新后保留；不同角色分别保存，不再覆盖。
-5、慢速生成改为流式接收；断流保留正文，在设置次数内继续生成。</div>
-
-    <button class="announcementBtn" onclick="closeAnnouncement()">我知道了，不再提示</button>
-    <div class="noticeTiny">点击确认后，本浏览器会记住已读状态；后续更新公告版本号变化时会重新显示。</div>
-  </div>
+  <section class="announcementBox" aria-label="清皊工坊版本公告">
+    <header class="releaseHeader">
+      <div class="releaseHeading"><span class="releaseEyebrow">清皊工坊 · 创作手记</span><h2 id="announcementTitle">清皊工坊4.2更新</h2></div>
+      <div class="releasePaper" aria-hidden="true"><span>设定</span><i>✦</i></div>
+      <button class="releaseClose" type="button" aria-label="关闭公告并标为已读" onclick="closeAnnouncement()">×</button>
+    </header>
+    <main id="announcementContent" class="releaseBody" tabindex="0" aria-label="可滚动阅读的更新公告">
+      <p class="releaseLead">这个应用/插件真的很奶，写卡/人设乃人必备（因为作者是个写卡乃人），根据已有角色卡创作一个契合的角色/user/npc/剧情只需要几分钟，搭建一篇小说的框架也只需要十几分钟，试一试不烧心。</p>
+      <section class="releaseSection releaseCore"><h3>它的核心功能就两点：</h3><div class="releaseCoreGrid">
+        <p><span>1.</span> 根据已有角色卡，生成你要的 user/角色/npc/世界观和剧情等等。</p>
+        <p><span>2.</span> 或者根据你的一个想法，给你制作完整角色卡。</p>
+      </div></section>
+      <section class="releaseSection"><h3><span aria-hidden="true">🌟</span>用法一：</h3>
+        <div class="releaseSteps">
+          <p>在创作工坊导入已有角色卡。角色卡会被自动解析成为“世界书”“开场白”和“正则”。</p>
+          <p>然后，你在需求框比如填写：</p><blockquote>“基于导入角色卡继续创作，保持原有设定。补充 user 人设，并且增加几个有魅力的男女角色，和一些 npc。”</blockquote>
+          <p>然后点击 ai 分析生成补充任务，然后 ai 会给你生成补充的任务。</p>
+          <p>你点击任务后，自动跳转各个生成器，自动挂载好角色卡和已有信息。</p>
+          <p>你只需要调一下角色名字，然后点击 ai 智能匹配标签，很快就可以给你匹配好所有分层标签。</p>
+          <p>你要修改可以修改；不改，就直接生成。这样一个角色就生成好了。</p>
+          <p>点击保存，这个角色/世界观就会保存到角色卡。</p>
+        </div>
+        <p class="releaseAuthorNote">我很喜欢用这个生成 user 和 user 的恋人，还有 npc 等等。</p>
+      </section>
+      <section class="releaseSection releaseOriginal"><h3>🌟用法二</h3><p>如果你想原创一张角色卡，那么省略掉导入角色卡的步骤，直接填写你的创作需求就可以。</p></section>
+      <button class="releaseTutorial" type="button" onclick="closeAnnouncement();openApp('tutorial')"><span aria-hidden="true">📖</span><b>必看使用用法图片讲解在教程索引APP</b><span aria-hidden="true">↗</span></button>
+      <hr class="releaseDivider" aria-label="————————————————————">
+      <section class="releaseSection"><h3>工坊已有应用功能介绍：</h3><ul class="releaseAppGrid">
+        <li><h4>世界观</h4><p>生成时代背景、地理、势力、种族、能力体系、社会规则、禁忌和暗线。</p></li>
+        <li><h4>单角色</h4><p>细化身份、外貌、性格、经历、欲望、弱点、能力、关系和说话习惯，也支持非人角色。</p></li>
+        <li><h4>USER</h4><p>制作自己的代入人设，补充身份背景、外貌性格，以及与角色的关系。</p></li>
+        <li><h4>NPC</h4><p>按剧情需要生成配角，安排出场场景、掌握的线索、秘密、立场和后续用途。</p></li>
+        <li><h4>群像</h4><p>一次设计多个人物，为每个人单独填写要求，再整理成员定位和关系网。</p></li>
+        <li><h4>剧情</h4><p>梳理主线、支线、冲突、人物成长、阶段节奏和伏笔。</p></li>
+        <li><h4>综合</h4><p>把已有世界观、人物和剧情融合起来，整理成统一的资料包。</p></li>
+        <li><h4>小说</h4><p>挂载设定、人物、剧情和文风后，按章节要求生成或续写正文。</p></li>
+      </ul></section>
+      <section class="releaseSection"><h3>📖 小说提取</h3><p>支持上传小说的 TXT、MD、DOCX，或直接粘贴原文：</p><div class="releaseExtractGrid">
+        <article><h4>① 文风提取</h4><p>分析原文的语气、句式、节奏、对白、心理和场景描写，整理成后续写作可以参考的文风规则。可以指定使用场景、提取强度和需要避免的表达。</p></article>
+        <article><h4>② 世界观提取</h4><p>整理原文里的时代背景、世界规则、势力组织、地点、能力体系、禁忌与特殊概念。</p></article>
+        <article><h4>③ 角色人设提取</h4><p>输入人物姓名，提取这个人的身份、外貌、性格、经历、能力、人物关系和说话方式，也能填写自己想重点关注的内容。</p></article>
+        <article><h4>④ 剧情线提取</h4><p>梳理故事主线、支线、人物线、关系变化、时间线、暗线和伏笔，方便回顾剧情或准备续写。</p></article>
+      </div></section>
+      <section class="releaseSection releasePlatforms"><p>❤️本工坊专为酒馆和小手机用户制作，有多个版本自行选择❤️</p><div class="releaseLinks">
+        <a href="https://github.com/qingling2026/qinglinggongfang" target="_blank" rel="noopener noreferrer"><b>酒馆插件链接：</b><span>https://github.com/qingling2026/qinglinggongfang</span></a>
+        <a href="https://juesegf.netlify.app/" target="_blank" rel="noopener noreferrer"><b>网页版：</b><span>https://juesegf.netlify.app/</span></a>
+      </div><p class="releaseApk">安卓用户可以通过附件下载APK</p></section>
+      <section class="releaseSection releaseFixes"><h3>4.2版本优化</h3><ol>
+        <li>HTML 保存后会正确完成项目任务。</li>
+        <li>创作中心新增“删除项目”，保留资料库素材。</li>
+        <li>修复酒馆插件桌面错位、顶部按钮竖排。</li>
+        <li>文风原文和要求切页、刷新后保留；不同角色分别保存，不再覆盖。</li>
+        <li>慢速生成改为流式接收；断流保留正文，在设置次数内继续生成。</li>
+      </ol></section>
+    </main>
+    <footer class="releaseFooter"><p>点击确认后，本浏览器会记住已读状态；后续更新公告版本号变化时会重新显示。</p><div>
+      <button class="releaseSecondary" type="button" onclick="closeAnnouncement();openApp('tutorial')">打开教程</button>
+      <button class="announcementBtn" type="button" onclick="closeAnnouncement()">我知道了，不再提示</button>
+    </div></footer>
+  </section>
 </div>
 
 <script>
@@ -3110,9 +3099,10 @@ function importAll(e){
 // 每个公告版本只在用户确认后标为已读，保留其他版本的阅读记录。
 const QINGLI_ANNOUNCEMENT_VERSION = 'qingli_generator_notice_v42_workshop';
 const QINGLI_ANNOUNCEMENT_START_AT = new Date(2026, 11, 10, 0, 0, 0).getTime();
+let announcementReturnFocus=null;
 function showAnnouncement(){
   const mask = document.getElementById('announcementMask');
-  if(mask) mask.style.display = 'flex';
+  if(mask){if(!mask.contains(document.activeElement))announcementReturnFocus=document.activeElement;document.documentElement.classList.add('qingliNoticeOpen');mask.style.display='flex';const body=document.getElementById('announcementContent');if(body){body.scrollTop=0;body.focus({preventScroll:true})}}
 }
 function showAnnouncementOnce(){
   try{
@@ -3123,7 +3113,16 @@ function closeAnnouncement(){
   try{localStorage.setItem(QINGLI_ANNOUNCEMENT_VERSION,'read');}catch(e){}
   const mask = document.getElementById('announcementMask');
   if(mask) mask.style.display = 'none';
+  document.documentElement.classList.remove('qingliNoticeOpen');
+  if(announcementReturnFocus?.isConnected)announcementReturnFocus.focus({preventScroll:true});
 }
+document.addEventListener('keydown',event=>{
+  const mask=document.getElementById('announcementMask');if(!mask||mask.style.display!=='flex')return;
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeAnnouncement();return}
+  if(event.key!=='Tab')return;
+  const controls=[...mask.querySelectorAll('button,a[href],[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length),first=controls[0],last=controls[controls.length-1];
+  if((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)||!mask.contains(document.activeElement)){event.preventDefault();(event.shiftKey?last:first)?.focus()}
+},true);
 window.addEventListener('load', showAnnouncementOnce);
 
 
