@@ -12,32 +12,46 @@
     ['找到项目组合包','素材准备好后在创作中心融合生成项目组合包，再到资料库的“项目组合包”分类选择导出。'],
     ['选择酒馆角色卡格式','在导出格式里选择“酒馆角色卡”。'],
     ['上传封面并导出 PNG','检查项目组合包和角色卡名称，上传封面图片，再点击“导出 PNG 角色卡”。导出的图片可导入酒馆。']
-  ].map(([title,description],index)=>({id:index+1,title,description,image:'tutorials/step-'+String(index+1).padStart(2,'0')+'.jpg'}));
+  ].map(([title,description],index)=>({id:index+1,title,description,image:'tutorials/step-'+String(index+1).padStart(2,'0')+'.jpg',height:[2616,2616,2616,2940,4052,2616,2616,2616,2616,2175,2616][index]}));
   const q=id=>document.getElementById(id),esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let query='',zoomDialog,returnFocus,scale=1;
-  const current=()=>Math.max(1,Math.min(steps.length,Number(window.state.tutorialStep)||1));
+  let query='',zoomDialog,returnFocus,scale=1,scrollFrame=0,saveTimer,scrollCleanup=()=>{};
+  const current=()=>Math.max(1,Math.min(steps.length,Math.floor(Number(window.state.tutorialStep)||1)));
   function index(){
     const root=q('tutorialIndex');if(!root)return;
     const results=steps.filter(step=>(step.id+' '+step.title+' '+step.description).toLowerCase().includes(query.toLowerCase().trim()));
+    const scrollTop=root.scrollTop;
     root.innerHTML=results.map(step=>`<button type="button" data-tutorial-step="${step.id}" ${step.id===current()?'aria-current="step"':''}><b>${String(step.id).padStart(2,'0')}</b><span>${esc(step.title)}</span><i aria-hidden="true">›</i></button>`).join('')||'<p class="tutorialEmpty">没有找到相关步骤，试试“导入”“标签”或“导出”。</p>';
+    root.scrollTop=scrollTop;
     root.querySelectorAll('button').forEach(button=>button.onclick=()=>select(Number(button.dataset.tutorialStep)));
   }
   function render(){
+    scrollCleanup();cancelAnimationFrame(scrollFrame);scrollFrame=0;clearTimeout(saveTimer);
+    const resume=current();
     q('appTitle').textContent='📖 教程索引';q('appDesc').textContent='从导入素材到导出酒馆角色卡，跟着图文一步步完成。';q('genBar').innerHTML='';q('genBar').style.display='none';
-    q('appContent').innerHTML=`<div class="tutorialWorkspace"><section class="tutorialIntro"><span>工坊使用教程 · ${steps.length} 步</span><h3>跟着教程，完成你的角色卡</h3><p>保留作者的全部原图。点击目录查看步骤，图片可放大阅读；个别按钮位置以当前版本为准。</p></section><div class="tutorialLayout"><aside class="tutorialDirectory"><label for="tutorialSearch">步骤目录</label><input id="tutorialSearch" type="search" placeholder="搜索导入、标签、导出…" value="${esc(query)}"><nav id="tutorialIndex" aria-label="教程步骤"></nav></aside><article id="tutorialReader" class="tutorialReader" aria-label="教程正文"></article></div></div>`;
+    q('appContent').innerHTML=`<div class="tutorialWorkspace"><section class="tutorialIntro"><span>工坊使用教程 · ${steps.length} 步</span><h3>跟着教程，完成你的角色卡</h3><p>向下滑动即可连续阅读全部步骤，点击目录可直接定位。保留作者的全部原图，图片可放大阅读；个别按钮位置以当前版本为准。</p></section><div class="tutorialLayout"><aside class="tutorialDirectory"><label for="tutorialSearch">步骤目录</label><input id="tutorialSearch" type="search" placeholder="搜索导入、标签、导出…" value="${esc(query)}"><nav id="tutorialIndex" aria-label="教程步骤"></nav></aside><div id="tutorialReader" class="tutorialReader" aria-label="教程正文"></div></div></div>`;
     q('tutorialSearch').oninput=event=>{query=event.target.value;index()};index();reader();
+    const screen=q('appScreen'),root=q('tutorialReader');
+    const track=()=>{if(scrollFrame||window.state.currentApp!=='tutorial'||zoomDialog)return;scrollFrame=requestAnimationFrame(()=>{
+      scrollFrame=0;if(!root.isConnected||window.state.currentApp!=='tutorial')return;
+      const head=screen.querySelector('.pageHead')?.getBoundingClientRect(),boundary=Math.max(0,head?.bottom||0)+Math.max(160,Math.min(220,innerHeight*.25));
+      let id=1;for(const section of root.children){if(section.getBoundingClientRect().top<=boundary)id=Number(section.dataset.step);else break}
+      if(current()!==id){window.state.tutorialStep=id;index();clearTimeout(saveTimer);saveTimer=setTimeout(()=>window.saveState(),400)}
+    })};
+    // Let the existing app navigation finish its scroll reset before restoring a reading position.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!root.isConnected||window.state.currentApp!=='tutorial')return;if(resume>1)scrollToStep(resume);screen.addEventListener('scroll',track,{passive:true});window.addEventListener('scroll',track,{passive:true});scrollCleanup=()=>{screen.removeEventListener('scroll',track);window.removeEventListener('scroll',track)}})));
   }
   function reader(){
-    const step=steps[current()-1],root=q('tutorialReader');if(!root)return;
-    root.innerHTML=`<header><span>第 ${step.id} / ${steps.length} 步</span><h3 id="tutorialStepTitle" tabindex="-1">${esc(step.title)}</h3><p>${esc(step.description)}</p></header><div class="tutorialStepNav"><button type="button" data-tutorial-prev ${step.id===1?'disabled':''}>← 上一步</button><button type="button" data-tutorial-zoom>放大查看</button><button type="button" data-tutorial-next ${step.id===steps.length?'disabled':''}>下一步 →</button></div><button class="tutorialFigure" type="button" aria-label="放大查看第 ${step.id} 步教程原图"><img src="${step.image}" alt="作者教程：第 ${step.id} 步，${esc(step.title)}" decoding="async"></button><footer class="tutorialStepNav"><button type="button" data-tutorial-prev ${step.id===1?'disabled':''}>← 上一步</button><span>第 ${step.id} / ${steps.length} 步</span><button type="button" data-tutorial-next ${step.id===steps.length?'disabled':''}>下一步 →</button></footer>`;
-    root.querySelectorAll('[data-tutorial-prev]').forEach(button=>button.onclick=()=>select(step.id-1));root.querySelectorAll('[data-tutorial-next]').forEach(button=>button.onclick=()=>select(step.id+1));
-    root.querySelector('[data-tutorial-zoom]').onclick=()=>openImage(step);root.querySelector('.tutorialFigure').onclick=()=>openImage(step);
-    const img=root.querySelector('img');img.onerror=()=>{const p=document.createElement('p');p.className='tutorialEmpty';p.textContent='教程图片未能加载，请刷新后重试。';img.parentElement.replaceChildren(p)};
+    const root=q('tutorialReader');if(!root)return;
+    root.innerHTML=steps.map(step=>`<article id="tutorialStep${step.id}" class="tutorialStep" data-step="${step.id}" aria-labelledby="tutorialStepTitle${step.id}"><header><span>第 ${step.id} / ${steps.length} 步</span><h3 id="tutorialStepTitle${step.id}" tabindex="-1">${esc(step.title)}</h3><p>${esc(step.description)}</p></header><div class="tutorialStepTools"><button type="button" data-tutorial-zoom="${step.id}" data-tutorial-open="${step.id}">放大查看</button></div><button class="tutorialFigure" data-tutorial-open="${step.id}" type="button" aria-label="放大查看第 ${step.id} 步教程原图"><img src="${step.image}" width="1140" height="${step.height}" alt="作者教程：第 ${step.id} 步，${esc(step.title)}" loading="lazy" decoding="async"></button></article>`).join('');
+    root.onclick=event=>{const button=event.target.closest('[data-tutorial-open]');if(button)openImage(steps[Number(button.dataset.tutorialOpen)-1])};
+    root.querySelectorAll('img').forEach(img=>img.onerror=()=>{const p=document.createElement('p');p.className='tutorialEmpty';p.textContent='教程图片未能加载，请刷新后重试。';img.parentElement.replaceChildren(p)});
+  }
+  function scrollToStep(id){
+    q('tutorialStep'+id)?.scrollIntoView({block:'start',behavior:'instant'});
   }
   function select(id){
     if(!Number.isInteger(id)||id<1||id>steps.length)return;
-    window.state.tutorialStep=id;window.saveState();index();reader();q('tutorialStepTitle')?.focus({preventScroll:true});
-    const root=q('tutorialReader');root?.scrollIntoView({block:'start',behavior:'instant'});
+    window.state.tutorialStep=id;window.saveState();index();q('tutorialStepTitle'+id)?.focus({preventScroll:true});scrollToStep(id);
   }
   function openImage(step){
     closeImage();returnFocus=document.activeElement;scale=1;

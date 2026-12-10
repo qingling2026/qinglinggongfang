@@ -74,28 +74,71 @@ body.qingliSillyTavern #installBtn{display:none!important}
   <div class="announcementBox">
     <div class="announcementTop">
       <div class="announcementIcon">✨</div>
-      <h2 id="announcementTitle">清皊工坊4.0更新</h2>
-      <p>制作理念：为了写故事和制作酒馆角色卡。</p>
+      <h2 id="announcementTitle">清皊工坊4.2更新</h2>
     </div>
 
-    <div class="noticeImportant">
-      <b>新增酒馆插件版本，可在社区下载。</b>
-      <p>可以把它理解成：创作中心是工作台，生成器负责补资料，项目组合包就是最后整理好的完整作品。</p>
-    </div>
+    <div id="announcementContent" class="announcementProse">这个应用/插件真的很奶，写卡/人设乃人必备（因为作者是个写卡乃人），根据已有角色卡创作一个契合的角色/user/npc/剧情只需要几分钟，搭建一篇小说的框架也只需要十几分钟，试一试不烧心。
 
-    <p class="small">从零做一个故事 / 一张角色卡，按这个顺序使用：</p>
-    <div class="noticeGrid">
-      <div class="noticeItem"><div class="noticeBadge">1</div><div><h3>新建项目，写下想法。</h3><p>进入“创作中心”，新建一个项目，比如“凡人修仙”。在需求框里写：“我想做一个修仙世界，主角刚入宗门，需要师父、同门、门派设定和开场剧情。”</p></div></div>
-      <div class="noticeItem"><div class="noticeBadge">2</div><div><h3>让 AI 帮你拆任务。</h3><p>点击“AI 分析需求并补充任务”。它会根据你的需求安排需要补充的内容，你不必自己琢磨先用哪个生成器。</p></div></div>
-      <div class="noticeItem"><div class="noticeBadge">3</div><div><h3>点任务，逐个生成。</h3><p>点击任务后进入对应生成器，带入任务要求和已有项目资料。生成后点击“保存结果并返回项目”，资料就会出现在项目素材库里，按角色、世界观、剧情等分类保存，名称带上项目名。</p></div></div>
-      <div class="noticeItem"><div class="noticeBadge">4</div><div><h3>随时修改、补充。</h3><p>资料可以直接编辑，也能从资料库挂载以前写好的内容。中途想到新点子，就继续填写需求、分析补充任务，原来的任务和资料会保留。</p></div></div>
-      <div class="noticeItem"><div class="noticeBadge">5</div><div><h3>把所有资料整理成完整组合包。</h3><p>素材准备好后，点击“融合生成项目组合包”。AI 分七步整理设定、人物关系和剧情安排，把开场白、世界书、正则放到相应位置。完成后可在资料库最前面的“项目组合包”分类找到。</p></div></div>
-      <div class="noticeItem"><div class="noticeBadge">6</div><div><h3>导出角色卡，或者继续写小说。</h3><p>导出酒馆角色卡时，选择项目组合包，上传封面，再导出 PNG。开场白直接使用组合包内已保存的内容。想写小说，就在小说生成器里引用这个组合包。</p></div></div>
-    </div>
+它的核心功能就两点：
 
-    <section class="noticeImportant"><b>已经有酒馆世界书，想在这个世界里生成角色、NPC、USER 或剧情？</b><p>先导入世界书 → 挂载到项目或对应生成器 → 填写具体要求 → 生成并保存。</p><p>例如挂载世界书后，在 NPC 生成器里写：“按照这个世界的设定，生成一名守城将领，不要与现有势力设定冲突。”生成的资料可以继续加入项目，最后一起融合。</p></section>
-    <section class="noticeImportant"><b>已经有酒馆角色卡，想继续完善？</b><p>进入“酒馆操作台” → 勾选角色卡 → 点击“导入所选资料 / 创建项目”。</p><p>角色卡会变成一个创作项目，按整本世界书、全部开场白、全部正则三部分归档。世界书条目可在书内编辑，也能按需分类另存。之后就能修改旧设定、补人物和剧情，再融合导出新版角色卡。</p></section>
-    <section class="noticeImportant"><b>开场白与正则生成器</b><p>开场白生成器用来专门写开场；正则生成器用来制作和测试正则及配套显示效果。各生成器的调用次数可以在设置里调整。</p></section>
+1. 根据已有角色卡，生成你要的 user/角色/npc/世界观和剧情等等。
+2. 或者根据你的一个想法，给你制作完整角色卡。
+
+🌟用法一：
+
+在创作工坊导入已有角色卡。角色卡会被自动解析成为“世界书”“开场白”和“正则”。
+
+然后，你在需求框比如填写：“基于导入角色卡继续创作，保持原有设定。补充 user 人设，并且增加几个有魅力的男女角色，和一些 npc。”
+
+然后点击 ai 分析生成补充任务，然后 ai 会给你生成补充的任务。
+
+你点击任务后，自动跳转各个生成器，自动挂载好角色卡和已有信息。
+
+你只需要调一下角色名字，然后点击 ai 智能匹配标签，很快就可以给你匹配好所有分层标签。
+
+你要修改可以修改；不改，就直接生成。这样一个角色就生成好了。
+
+点击保存，这个角色/世界观就会保存到角色卡。
+
+我很喜欢用这个生成 user 和 user 的恋人，还有 npc 等等。
+
+🌟用法二
+如果你想原创一张角色卡，那么省略掉导入角色卡的步骤，直接填写你的创作需求就可以。
+
+必看使用用法图片讲解在教程索引APP
+————————————————————
+工坊已有应用功能介绍：
+• 世界观：生成时代背景、地理、势力、种族、能力体系、社会规则、禁忌和暗线。
+• 单角色：细化身份、外貌、性格、经历、欲望、弱点、能力、关系和说话习惯，也支持非人角色。
+• USER：制作自己的代入人设，补充身份背景、外貌性格，以及与角色的关系。
+• NPC：按剧情需要生成配角，安排出场场景、掌握的线索、秘密、立场和后续用途。
+• 群像：一次设计多个人物，为每个人单独填写要求，再整理成员定位和关系网。
+• 剧情：梳理主线、支线、冲突、人物成长、阶段节奏和伏笔。
+• 综合：把已有世界观、人物和剧情融合起来，整理成统一的资料包。
+• 小说：挂载设定、人物、剧情和文风后，按章节要求生成或续写正文。
+
+📖 小说提取
+
+支持上传小说的 TXT、MD、DOCX，或直接粘贴原文：
+① 文风提取
+分析原文的语气、句式、节奏、对白、心理和场景描写，整理成后续写作可以参考的文风规则。可以指定使用场景、提取强度和需要避免的表达。
+② 世界观提取
+整理原文里的时代背景、世界规则、势力组织、地点、能力体系、禁忌与特殊概念。
+③ 角色人设提取
+输入人物姓名，提取这个人的身份、外貌、性格、经历、能力、人物关系和说话方式，也能填写自己想重点关注的内容。
+④ 剧情线提取
+梳理故事主线、支线、人物线、关系变化、时间线、暗线和伏笔，方便回顾剧情或准备续写。
+❤️本工坊专为酒馆和小手机用户制作，有多个版本自行选择❤️
+酒馆插件链接：<a href="https://github.com/qingling2026/qinglinggongfang" target="_blank" rel="noopener noreferrer">https://github.com/qingling2026/qinglinggongfang</a>
+网页版：<a href="https://juesegf.netlify.app/" target="_blank" rel="noopener noreferrer">https://juesegf.netlify.app/</a>
+安卓用户可以通过附件下载APK
+
+4.2版本优化
+1、HTML 保存后会正确完成项目任务。
+2、创作中心新增“删除项目”，保留资料库素材。
+3、修复酒馆插件桌面错位、顶部按钮竖排。
+4、文风原文和要求切页、刷新后保留；不同角色分别保存，不再覆盖。
+5、慢速生成改为流式接收；断流保留正文，在设置次数内继续生成。</div>
 
     <button class="announcementBtn" onclick="closeAnnouncement()">我知道了，不再提示</button>
     <div class="noticeTiny">点击确认后，本浏览器会记住已读状态；后续更新公告版本号变化时会重新显示。</div>
@@ -3065,8 +3108,8 @@ function importAll(e){
 
 
 // 每个公告版本只在用户确认后标为已读，保留其他版本的阅读记录。
-const QINGLI_ANNOUNCEMENT_VERSION = 'qingli_generator_notice_v40_project_workshop';
-const QINGLI_ANNOUNCEMENT_START_AT = new Date(2026, 11, 3, 0, 0, 0).getTime();
+const QINGLI_ANNOUNCEMENT_VERSION = 'qingli_generator_notice_v42_workshop';
+const QINGLI_ANNOUNCEMENT_START_AT = new Date(2026, 11, 10, 0, 0, 0).getTime();
 function showAnnouncement(){
   const mask = document.getElementById('announcementMask');
   if(mask) mask.style.display = 'flex';
@@ -21273,7 +21316,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     if(typeof api!=='function'||!settings||!settings.apiBase||!settings.apiKey||!settings.model)return {tool:'chat',reason:'未配置可用的规划模型'};
     const person=active(),image=recentImage(),recent=history().slice(-8).map(item=>(item.role==='user'?'用户':'助理')+'：'+(clean(item.text).slice(0,700)+((item.libraryRefs||[]).length?' [资料卡片]'+(item.libraryRefs||[]).map(ref=>ref.title).join('、'):''))).join('\n');
     const prompt=['你是角色工坊的工具规划器。先理解用户真正想达成的结果，再只选择一个实际可用工具，并填写工具所需参数。不要把工具调用说成聊天建议。','可用工具：chat（正常对话）；image_generate；image_revision；generator（运行 world/user/character/npc/ensemble/integrated/story/novel/stylegen/beauty/htmlgen/illustration）；library_read（检索、列出或完整查看资料）；library_write（create/update/delete）；document_export；skill_manage（create/delete/list）；app_open。','只有用户目标确实需要工具时才选工具。明确要求执行生成器时必须选 generator；要求查看、检索、修改或删除资料时必须选择对应资料库工具；要求生成或保存 Skill 时必须选 skill_manage。','只返回 JSON，不要解释：{"tool":"...","operation":"create|update|delete|read|list|open","generatorTarget":"生成器ID或空","title":"目标资料或Skill标题","query":"检索词","goal":"需要执行的完整目标","reason":"不超过20字"}。','查某个名字或某个资料必须使用 library_read/read；title 填目标名称，query 填具体检索词，不得把“查一下”解释成列出所有资料。仅在明确要求全库目录或分类清单时使用 list。要求分析、回答某资料内容时，goal 保留具体问题；要求发送资料卡片时，goal 保留发送卡片要求。','【资料库目录索引（只含文件标识、名称、类型）】\n'+JSON.stringify(window.qingliLibrarySearch?.index(window.state?.library||[])||[]),'【当前人格】\n'+clean(person.persona).slice(0,3500),'【最近是否有生成图片】\n'+(image?'有，上一张图片提示词：'+clean(image.imagePrompt).slice(0,1800):'没有'),'【近期聊天】\n'+recent,'【当前用户消息】\n'+request].join('\n\n');
-    return parsePlan(await api(prompt,{temperature:.05,timeout:25000,retries:0}));
+    return parsePlan(await api([person.memory?'【人格长期记忆】\n'+person.memory:'',prompt].filter(Boolean).join('\n\n'),{temperature:.05,timeout:25000,retries:0}));
   };
   const base=window.qx2Send;
   if(typeof base!=='function')return;
@@ -21471,6 +21514,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
 <script src="generator-runtime.js"></script>
 <script src="project-workbench.js"></script>
 <script src="tutorials.js"></script>
+<script src="assistant-guide.js"></script>
 <script src="../bridge.js"></script>
 </body>
 </html>

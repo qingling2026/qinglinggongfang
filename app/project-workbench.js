@@ -252,7 +252,7 @@
   function launchers(){
     const grid=q('appGrid');if(!grid)return;
     for(const [app,icon]of [['greeting','✉️'],['regex','🧷']]){if(grid.querySelector('[data-app="'+app+'"]'))continue;const el=document.createElement('button');el.className='appCard';el.dataset.app=app;el.setAttribute('onclick',`openApp('${app}')`);el.innerHTML=`<div class="appIcon blue" data-default-icon="${icon}">${icon}</div><div class="appName">${labels[app]}生成器</div><div class="appDesc">项目素材与独立创作</div><div class="appBadge">新功能</div>`;grid.appendChild(el)}
-    const order=['tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','novel','htmlgen'];
+    const order=['tutorial','tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','novel','htmlgen'];
     const cards=[...grid.children].filter(el=>el.classList.contains('appCard'));
     const key=el=>el.dataset.app||el.getAttribute('onclick')?.match(/openApp\(['"]([^'"]+)/)?.[1]||'';
     const rank=el=>{const index=order.indexOf(key(el));return index<0?order.length:index};

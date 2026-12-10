@@ -216,7 +216,8 @@ export async function install(connection){
         const grid=q('appGrid');if(!grid)return;
         let button=q('qingliTavernConsoleApp');
         if(!button){button=document.createElement('button');button.id='qingliTavernConsoleApp';button.className='appCard';button.dataset.app='tavern-console';button.innerHTML='<div class="appIcon blueIcon">酒</div><div class="appName">酒馆操作台</div><div class="appDesc">读取、保存、挂载与生成</div>';button.onclick=()=>openConsole();}
-        if(grid.firstElementChild!==button)grid.prepend(button);
+        const tutorial=grid.querySelector('[data-app="tutorial"]'),next=tutorial?tutorial.nextElementSibling:grid.firstElementChild;
+        if(next!==button)grid.insertBefore(button,next);
     }
     launcher();const grid=q('appGrid');if(grid)new MutationObserver(()=>{launcher();}).observe(grid,{childList:true});
     const home=window.goHome;window.goHome=function(){const result=home.apply(this,arguments);launcher();return result;};
