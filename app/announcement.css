@@ -9,7 +9,7 @@ html.qingliNoticeOpen{overflow:hidden!important;scrollbar-gutter:stable}
 }
 #announcementMask *{box-sizing:border-box}
 #announcementMask .announcementBox{
-  width:min(940px,100%);height:min(920px,calc(100vh - 48px));height:min(920px,calc(100dvh - 48px));max-width:100%;max-height:calc(100dvh - 48px);
+  width:100%;height:100%;max-width:940px;max-height:920px;
   min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
   padding:0;margin:0;border:1px solid #d5e5ee;border-radius:26px;background:#fff;
   box-shadow:0 28px 90px rgba(14,39,57,.25);color:var(--release-ink);
@@ -80,7 +80,7 @@ html.qingliNoticeOpen{overflow:hidden!important;scrollbar-gutter:stable}
 @media(hover:hover){#announcementMask .releaseClose:hover,#announcementMask .releaseSecondary:hover{background:#e8f2f9}#announcementMask .announcementBtn:hover{background:#346d93}#announcementMask .releaseLinks a:hover{border-color:#95b9d1}#announcementMask .releaseTutorial:hover{background:#e3eff8}}
 @media(max-width:640px){
   #announcementMask{padding:10px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
-  #announcementMask .announcementBox{height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:21px}
+  #announcementMask .announcementBox{border-radius:21px}
   #announcementMask .releaseHeader{padding:18px 19px;min-height:92px;gap:10px}
   #announcementMask .releaseHeading{padding-right:35px}
   #announcementMask #announcementTitle{font-size:22px;margin-top:4px}
@@ -102,5 +102,5 @@ html.qingliNoticeOpen{overflow:hidden!important;scrollbar-gutter:stable}
   #announcementMask .releaseFooter>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:8px}
   #announcementMask .releaseFooter button{min-width:0;width:100%;padding:10px 9px;min-height:46px;font-size:12px}
 }
-@media(max-height:500px){#announcementMask{padding:8px}#announcementMask .announcementBox{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}#announcementMask .releaseHeader{padding-top:10px;padding-bottom:10px;min-height:70px}#announcementMask .releasePaper{display:none}#announcementMask .releaseFooter{padding-top:9px;padding-bottom:9px}#announcementMask .releaseFooter p{display:none}}
+@media(max-height:500px){#announcementMask{padding:8px}#announcementMask .releaseHeader{padding-top:10px;padding-bottom:10px;min-height:64px}#announcementMask .releasePaper{display:none}#announcementMask .releaseFooter{padding-top:9px;padding-bottom:9px}#announcementMask .releaseFooter p{display:none}}
 @media(prefers-reduced-motion:reduce){#announcementMask *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}

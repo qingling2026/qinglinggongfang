@@ -103,7 +103,7 @@
     if(!Array.isArray(scripts)||scripts.some(row=>!row||typeof row.findRegex!=='string'||typeof row.replaceString!=='string'))throw Error('正则脚本缺少匹配或替换字段');
     const entries=clone(value.worldbook_entries||[]);if(!Array.isArray(entries))throw Error('正则输出格式条目应为数组');
     for(const script of scripts){const format=script.output_format||script.extensions?.qingli_output_format;if(typeof format==='string'&&format.trim())entries.push({comment:(script.scriptName||'正则')+'-输出格式',content:format,script_ids:[script.id].filter(Boolean),constant:true,enabled:true,keys:[]})}
-    return {scripts:clone(scripts),entries,examples:clone(value.examples||[])};
+    return {scripts:clone(scripts),entries,examples:clone(value.examples||[]),openingMarker:text(value.opening_marker)};
   }
   function formatCard(value,{bookName}={}){
     const result=clone(value),d=result.data;if(!d||typeof d!=='object')throw Error('角色卡缺少 data');

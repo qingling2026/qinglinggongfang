@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<script src="../storage.js"></script>
+<script src="../storage.js?v=8.9.10"></script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#bfe3ff" />
@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
-<link rel="stylesheet" href="./styles.css" />
-<link rel="stylesheet" href="./announcement.css?v=42.1" />
+<link rel="stylesheet" href="./styles.css?v=8.9.10" />
+<link rel="stylesheet" href="./announcement.css?v=8.9.10" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -74,7 +74,7 @@ body.qingliSillyTavern #installBtn{display:none!important}
 <div class="announcementMask" id="announcementMask" role="dialog" aria-modal="true" aria-labelledby="announcementTitle">
   <section class="announcementBox" aria-label="清皊工坊版本公告">
     <header class="releaseHeader">
-      <div class="releaseHeading"><span class="releaseEyebrow">清皊工坊 · 创作手记</span><h2 id="announcementTitle">清皊工坊4.2更新</h2></div>
+      <div class="releaseHeading"><span class="releaseEyebrow">清皊工坊 · 创作手记</span><h2 id="announcementTitle">清皊工坊4.3更新</h2></div>
       <div class="releasePaper" aria-hidden="true"><span>设定</span><i>✦</i></div>
       <button class="releaseClose" type="button" aria-label="关闭公告并标为已读" onclick="closeAnnouncement()">×</button>
     </header>
@@ -118,14 +118,32 @@ body.qingliSillyTavern #installBtn{display:none!important}
       <section class="releaseSection releasePlatforms"><p>❤️本工坊专为酒馆和小手机用户制作，有多个版本自行选择❤️</p><div class="releaseLinks">
         <a href="https://github.com/qingling2026/qinglinggongfang" target="_blank" rel="noopener noreferrer"><b>酒馆插件链接：</b><span>https://github.com/qingling2026/qinglinggongfang</span></a>
         <a href="https://juesegf.netlify.app/" target="_blank" rel="noopener noreferrer"><b>网页版：</b><span>https://juesegf.netlify.app/</span></a>
-      </div><p class="releaseApk">安卓用户可以通过附件下载APK</p></section>
-      <section class="releaseSection releaseFixes"><h3>4.2版本优化</h3><ol>
-        <li>HTML 保存后会正确完成项目任务。</li>
-        <li>创作中心新增“删除项目”，保留资料库素材。</li>
-        <li>修复酒馆插件桌面错位、顶部按钮竖排。</li>
-        <li>文风原文和要求切页、刷新后保留；不同角色分别保存，不再覆盖。</li>
-        <li>慢速生成改为流式接收；断流保留正文，在设置次数内继续生成。</li>
-      </ol></section>
+      </div><p class="releaseApk">安卓用户可以在社区下载 APK。</p></section>
+      <section class="releaseSection releaseFixes">
+        <h3>4.3 版本优化</h3>
+        <h4>创作流程、生成器和酒馆兼容性优化</h4>
+        <p>本次更新主要解决生成内容丢失、任务草稿互相污染、正则无法预览、长内容截断，以及文风提取不完整等问题。</p>
+        <ol>
+          <li><h4>创作中心任务自动保存</h4><p>从创作中心进入生成器并完成生成后，结果会自动保存回项目资料库，不需要再手动重复保存。相同内容重复保存时会自动去重。</p></li>
+          <li><h4>生成器支持一键清空</h4><p>每个生成器都可以清空当前输入、标签、引用资料和生成结果。不同项目任务之间的草稿会相互隔离，避免上一个角色的内容影响下一个角色。</p></li>
+          <li><h4>正则生成器升级</h4><p>正则生成器现在支持以下功能：</p>
+            <ul>
+              <li>AI 匹配美化标签</li>
+              <li>设置触发关键词</li>
+              <li>生成酒馆正则和对应世界书格式</li>
+              <li>编辑生成结果</li>
+              <li>测试正则匹配</li>
+              <li>预览替换后的 HTML</li>
+              <li>切换“每轮正则”和“开场白卡片”模式</li>
+            </ul>
+            <p>开场白卡片只在开场时生效，不会被当作每轮正则重复触发。</p>
+          </li>
+          <li><h4>文风提取支持批量识别角色</h4><p>文风提取器新增“批量提取主要角色”区块。无需提前输入角色姓名，AI 可以从小说原文中分批识别主要角色和重要配角，并支持继续扫描、融合档案和保存到资料库。</p></li>
+          <li><h4>酒馆写作预设</h4><p>设置中心新增酒馆写作预设导入功能。导入后，生成器和 AI 助理会在生成正文前读取预设，同时继续遵守当前生成器的输出格式，不会把角色设定错误生成为剧情或正则。</p></li>
+          <li><h4>生成过程更稳定</h4><p>长内容生成会保留已经返回的正文。遇到接口中断或长度不足时，可以继续生成，不会用空白结果覆盖已有内容。</p></li>
+          <li><h4>移动端与电脑端适配</h4><p>优化文风工作区在手机和 PC 上的显示，减少横向溢出，保证手机端可以正常滚动。安卓端公告页面也修复了返回键无法退出的问题。</p></li>
+        </ol>
+      </section>
     </main>
     <footer class="releaseFooter"><p>点击确认后，本浏览器会记住已读状态；后续更新公告版本号变化时会重新显示。</p><div>
       <button class="releaseSecondary" type="button" onclick="closeAnnouncement();openApp('tutorial')">打开教程</button>
@@ -1449,7 +1467,7 @@ function renderStyleGenerator(){
   state.currentOutput=styleResult;
   const result=(id,value,placeholder)=>`<div id="${id}" class="output ${value?'':'placeholder'}">${escapeHtml(value||placeholder)}</div>`;
   $('appContent').innerHTML=`<div class="styleWorkshop">
-    <nav class="styleSectionLinks" aria-label="提取功能"><a href="#styleExtractBlock">文风</a><a href="#worldExtractBlock">世界观</a><a href="#characterExtractBox">角色人设</a><a href="#plotlineExtractCard">剧情线</a></nav>
+    <nav class="styleSectionLinks" aria-label="提取功能"><a href="#styleExtractBlock">文风</a><a href="#worldExtractBlock">世界观</a><a href="#characterExtractBox">角色人设</a><a href="#plotlineExtractCard">剧情线</a><a href="#batchCharacterExtractCard">批量角色</a></nav>
     <section class="card styleFunctionBlock" id="styleExtractBlock">
       <header class="styleBlockHead"><span>01</span><div><h3>提取文风</h3><p>导入原文，提炼语感、句式和叙事规则。</p></div></header>
       <label>资料名称</label><input id="styleGenName" placeholder="给本次提取起个名字">
@@ -1467,7 +1485,7 @@ function renderStyleGenerator(){
       <div class="btns stylePrimaryActions" id="styleExtractActions"><button class="action pink" onclick="generateStyleCurrent()">提取文风</button><button class="action" onclick="focusedContinueExtract('style')">继续提取</button><button id="qingliFuseStyleBtn" class="action green" onclick="qingliFuseExtraction('style')">融合整理</button></div>
       <div id="styleMultiInlineStatus" class="styleImportNote">文风：未开始</div>
       <h4 class="styleResultLabel">文风结果</h4>${result('out',styleResult,'提取后的文风规则会显示在这里。')}
-      <div class="btns styleResultActions"><button class="action green" onclick="saveGeneratedStyleToLibrary()">保存文风</button><button class="action soft" onclick="copyOutput()">复制</button><button class="action soft" onclick="exportCurrent('txt')">TXT</button><button class="action soft" onclick="exportCurrent('doc')">Word</button><details class="styleMoreTools"><summary>更多</summary><div class="btns"><button class="action soft" onclick="copyStylePrompt()">复制提示词</button><button class="action soft" onclick="exportCurrent('md')">MD</button><button class="action soft" onclick="exportCurrent('html')">HTML</button><button class="action soft" onclick="exportCurrent('json')">JSON</button></div></details></div>
+      <div class="btns styleResultActions"><button class="action green" onclick="saveGeneratedStyleToLibrary()">保存文风</button><button class="action soft" onclick="copyOutput()">复制</button><button class="action soft" onclick="exportCurrent('txt')">TXT</button><button class="action soft" onclick="exportCurrent('doc')">Word</button><button class="action danger" onclick="clearStyleMainResult()">清空结果</button><details class="styleMoreTools"><summary>更多</summary><div class="btns"><button class="action soft" onclick="copyStylePrompt()">复制提示词</button><button class="action soft" onclick="exportCurrent('md')">MD</button><button class="action soft" onclick="exportCurrent('html')">HTML</button><button class="action soft" onclick="exportCurrent('json')">JSON</button></div></details></div>
       <details class="styleAdvanced"><summary>长文综合提取与轮次管理</summary><div id="inlineMultiFinalTools" class="btns"><button class="action green" onclick="qingliFuseExtraction('style')">融合整理文风</button><button class="action soft" onclick="startStyleMultiExtract()">综合提取</button><button class="action danger" onclick="inlineResetExtract()">重置轮次</button></div></details>
     </section>
     <section class="card styleFunctionBlock" id="worldExtractBlock">
@@ -1491,6 +1509,13 @@ function renderStyleGenerator(){
       <div class="btns stylePrimaryActions"><button class="action pink" onclick="extractPlotlineFromNovel()">提取剧情线</button><button class="action" onclick="focusedContinueExtract('plot')">继续提取</button><button class="action green" onclick="qingliFuseExtraction('plot')">融合整理</button></div>
       <h4 class="styleResultLabel">剧情线结果</h4>${result('plotlineExtractOutput',state.extractedPlotline,'提取后的剧情线会显示在这里。')}<div id="plotlineExtractStatus" class="styleImportNote">剧情线：未开始</div>
       <div class="btns styleResultActions"><button class="action green" onclick="saveExtractedPlotlineToLibrary()">保存剧情线</button><button class="action soft" onclick="copyExtractedPlotline()">复制</button><button class="action danger" onclick="clearExtractedPlotline()">清空结果</button></div>
+    </section>
+    <section class="card styleFunctionBlock" id="batchCharacterExtractCard">
+      <header class="styleBlockHead"><span>05</span><div><h3>批量提取主要角色</h3><p>无需逐个输入姓名，分轮扫描小说并持续更新角色名单。</p></div></header>
+      <label>本次提取要求</label><textarea id="batchCharacterExtractExtra" placeholder="例如：提取主要角色和重要配角，重点关注身份、性格、关系与人物弧线。"></textarea>
+      <div class="btns stylePrimaryActions"><button class="action pink" onclick="extractMajorCharactersBatch()">AI 扫描主要角色</button><button class="action" onclick="continueMajorCharactersBatch()">继续扫描下一轮</button><button class="action green" onclick="fuseMajorCharactersBatch()">融合角色档案</button></div>
+      <div id="batchCharacterList" class="styleImportNote">尚未扫描角色</div><div id="batchCharacterExtractOutput" class="output placeholder">扫描后会按角色分别显示档案，可单独编辑和保存。</div>
+      <div class="btns styleResultActions"><button class="action green" onclick="saveMajorCharactersBatch()">保存全部角色</button><button class="action danger" onclick="clearMajorCharactersBatch()">清空本区块</button></div>
     </section>
   </div>`;
   $('genBar').innerHTML='';
@@ -2119,9 +2144,12 @@ function saveNovelToLibrary(){
   const selectedId=($('novelChapterSelect')?.value||'').trim();
   const existing=selectedId ? state.library.find(x=>x.id===selectedId && normalizeType(x.type)==='novel') : null;
   const payload={type:'novel',title,novelName,chapterNo,chapterTitle,sourceApp:'✍️ 小说生成器',summary:summarize(full),fullContent:full,prompt:snap.prompt,snapshot:snap,meta:{novelName,chapterNo,chapterTitle},updatedAt:new Date().toISOString()};
-  if(existing){Object.assign(existing,payload); toast('已更新当前小说章节存档');}
-  else{state.library.unshift({id:uid('novel'),createdAt:new Date().toISOString(),...payload}); toast('已保存到资料库 · 小说章节');}
+  const item=existing||{id:uid('novel'),createdAt:new Date().toISOString()};
+  Object.assign(item,payload);
+  if(!existing)state.library.unshift(item);
   saveState(); updateHome();
+  toast(existing?'已更新当前小说章节存档':'已保存到资料库 · 小说章节');
+  return item;
 }
 function loadNovelArchive(mode='chapter'){
   const id=($('novelChapterSelect')?.value||'').trim();
@@ -2195,10 +2223,10 @@ function renderRoleSlots(){
 
 function getFormValues(root=document){
   const obj={};
-  root.querySelectorAll('input,select,textarea').forEach(el=>{if(el.id && !el.id.startsWith('ref') && el.type!=='file') obj[el.id]=el.value;});
+  root.querySelectorAll('input,select,textarea').forEach(el=>{if(el.id && !el.id.startsWith('ref') && el.type!=='file') obj[el.id]=el.matches('[type=checkbox],[type=radio]')?el.checked:el.value;});
   return obj;
 }
-function setFormValues(values){Object.entries(values||{}).forEach(([id,val])=>{const el=$(id); if(el)el.value=val;});}
+function setFormValues(values){Object.entries(values||{}).forEach(([id,val])=>{const el=$(id);if(!el)return;if(el.matches('[type=checkbox],[type=radio]')){if(typeof val==='boolean')el.checked=val;}else el.value=val;});}
 function getSelectedTags(){
   const data={};
   document.querySelectorAll('.tags[id]').forEach(box=>{data[box.id]=[...box.querySelectorAll('.tag.on')].map(x=>x.textContent);});
@@ -2722,7 +2750,7 @@ function saveCurrentToLibrary(){
   const libType=normalizeType(snap.type);
   snap.type=libType;
   const item={id:uid(libType), type:libType, title:displayTitle, sourceApp:(APPS[snap.app]?.title||typeName(libType)), summary:summarize(snap.output), fullContent:snap.output, prompt:snap.prompt||buildPrompt(), snapshot:snap, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()};
-  state.library.unshift(item); saveState(); updateHome(); toast('已保存到资料库 · '+typeName(libType)+'分类');
+  state.library.unshift(item); saveState(); updateHome(); toast('已保存到资料库 · '+typeName(libType)+'分类');return item;
 }
 function copyOutput(){navigator.clipboard.writeText(state.currentOutput||($('out')?.textContent||''));toast('已复制结果')}
 function copyPrompt(){const p=state.currentPrompt||buildPrompt();navigator.clipboard.writeText(p);toast('已复制提示词')}
@@ -3097,7 +3125,7 @@ function importAll(e){
 
 
 // 每个公告版本只在用户确认后标为已读，保留其他版本的阅读记录。
-const QINGLI_ANNOUNCEMENT_VERSION = 'qingli_generator_notice_v42_workshop';
+const QINGLI_ANNOUNCEMENT_VERSION = 'qingli_generator_notice_v43_workshop';
 const QINGLI_ANNOUNCEMENT_START_AT = new Date(2026, 11, 10, 0, 0, 0).getTime();
 let announcementReturnFocus=null;
 function showAnnouncement(){
@@ -3115,6 +3143,10 @@ function closeAnnouncement(){
   if(mask) mask.style.display = 'none';
   document.documentElement.classList.remove('qingliNoticeOpen');
   if(announcementReturnFocus?.isConnected)announcementReturnFocus.focus({preventScroll:true});
+}
+function dismissOpenAnnouncement(){
+  if(document.getElementById('announcementMask')?.style.display!=='flex')return false;
+  closeAnnouncement();return true;
 }
 document.addEventListener('keydown',event=>{
   const mask=document.getElementById('announcementMask');if(!mask||mask.style.display!=='flex')return;
@@ -9162,6 +9194,7 @@ button, [role="button"], a, input, textarea, select,
       return s.replace(/by\s*[^<\n]{1,40}/gi,'').replace(/禁止二传|禁二传|不可二传|二改|二贩|作者[:：][^<\n]{1,30}/g,'').trim();
     }
     function selected(group){return [...document.querySelectorAll(`#appContent .htmlGenTag[data-group="${group}"].on`)].map(x=>x.dataset.value||x.textContent.trim());}
+    window.qingliHtmlBeautyTags={groups:HGTAGS.beauty,titles:LAYER_TITLE};
     function allSelected(){const out={beauty:{},func:{}};Object.entries(HGTAGS.beauty).forEach(([k])=>{out.beauty[k]={tags:selected(k),custom:val('htmlGenCustom_'+k)}});Object.entries(HGTAGS.func).forEach(([k])=>{out.func[k]={tags:selected(k),custom:val('htmlGenCustom_'+k)}});return out;}
     function tagLayer(group,open=false){const arr=[...(HGTAGS.beauty[group]||HGTAGS.func[group]||[])];return `<details ${open?'open':''}><summary>${esc(LAYER_TITLE[group]||group)} <span class='tagCount'>${arr.length}</span></summary><div class='tags'>${arr.map(t=>`<span class='tag htmlGenTag' data-group='${esc(group)}' data-value='${esc(t)}' onclick='this.classList.toggle("on"); saveHtmlGenDraft()'>${esc(t)}</span>`).join('')}</div><label>${esc(LAYER_TITLE[group]||group)}｜自定义补充</label><textarea id='htmlGenCustom_${esc(group)}' oninput='saveHtmlGenDraft()' placeholder='补充这一层的具体要求。比如：按钮要有轻微按压动效；状态栏不要太像某个模板；卡片要适合手机窄屏。'></textarea></details>`;}
     function renderRefListV12(){
@@ -9776,8 +9809,8 @@ button, [role="button"], a, input, textarea, select,
     toast('暂不支持该导出格式');
   };
   window.clearWorldviewExtractor=function(){
-    state.worldviewSourceFullText=''; state.extractedWorldview='';
-    setVal('worldviewSourceText','');
+    state.extractedWorldview='';
+    if(state.focusedExtractSessions)delete state.focusedExtractSessions.world;
     const out=q('worldviewExtractOutput'); if(out){out.className='output placeholder';out.textContent='上传小说文件后，点击「AI提取世界观」。未配置 API 时会生成本地规则版世界观摘要。'}
     saveState&&saveState(); toast('已清空');
   };
@@ -10216,6 +10249,9 @@ ${extra}
 
     window.clearCharacterProfileExtractor = function(){
       if(typeof state !== 'undefined') state.extractedCharacterProfile = '';
+      if(state.focusedExtractSessions)delete state.focusedExtractSessions.persona;
+      const personaName=q('characterExtractName')?.value.trim();
+      if(personaName&&state.stylePersonaDrafts)delete state.stylePersonaDrafts[personaName];
       const out = q('characterExtractOutput');
       if(out){
         out.className = 'output placeholder';
@@ -18429,6 +18465,8 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     const s=state?.settings||{};if(!s.apiBase||!s.apiKey||!s.model)throw new Error('API、Key 或模型未配置');
     const endpointList=endpoints(s.apiBase);if(!endpointList.length)throw new Error('API Base 地址格式不正确。请填写完整的 http:// 或 https:// 地址，例如：https://api.example.com/v1');if(opts?.singleRequest)endpointList.splice(1);
     const wantsJson=/严格\s*JSON|合法\s*JSON|只输出\s*JSON|JSON\s*格式/i.test(String(prompt||''));
+    const preset=opts?.writingRules?window.qingliGeneratorRuntime?.presetText():'';
+    const requestPrompt=preset?['【酒馆写作预设】',preset,'【当前任务】','先读取写作预设。当前任务规定的输出结构、字段、格式和边界优先，预设只用于相容的内容与风格。',prompt].join('\n\n'):prompt;
     let lastErr=null;
     const maxAttempts=opts?.singleRequest?1:Math.max(1,Math.min(4,Number.isFinite(Number(opts?.retries))?Number(opts.retries)+1:4));
     const retryDelay=Number.isFinite(Number(opts?.retryDelay))?Math.max(0,Number(opts.retryDelay)):null;
@@ -18443,7 +18481,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
         try{
           if(opts?.signal?.aborted)throw new DOMException('已取消请求','AbortError');
           if(opts?.requestBudget){const budget=opts.requestBudget;if(budget.used>=budget.limit)throw new Error('本轮 AI 请求已达到上限');budget.used++}
-          const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.apiKey},body:JSON.stringify({model:s.model,messages:[{role:'user',content:prompt}],temperature:opts?.temperature??(wantsJson?.22:.72),stream:opts?.stream===true}),signal:controller.signal});
+          const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.apiKey},body:JSON.stringify({model:s.model,messages:[{role:'user',content:requestPrompt}],temperature:opts?.temperature??(wantsJson?.22:.72),stream:opts?.stream===true}),signal:controller.signal});
           resetTimeout();
           if(res.ok&&opts?.stream&&window.qingliTextResponse)return await window.qingliTextResponse.read(res,{onActivity:resetTimeout,onPartial:opts.onPartial,onResponse:opts.onResponse});
           const body=await res.text();
@@ -18468,8 +18506,8 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
         }
       }
     }
-    if(!opts?.singleRequest&&originalCallApi&&originalCallApi!==robustCallApi){
-      try{return await originalCallApi(prompt)}catch(e){lastErr=lastErr||e}
+    if(!opts?.singleRequest&&!opts?.requestBudget&&originalCallApi&&originalCallApi!==robustCallApi){
+      try{return await originalCallApi(requestPrompt)}catch(e){lastErr=lastErr||e}
     }
     throw lastErr||new Error('接口调用失败');
   }
@@ -19894,10 +19932,10 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
       d.lastToolExecution={...receipt,finishedAt:new Date().toISOString()};window.state.currentApp='assistant';return;
      }
      if(semanticPlan&&semanticPlan.tool==='skill_manage'){
-      activeToolTarget={target:'skill',operation:semanticPlan.operation||'create'};const at=history.indexOf(pending),operation=semanticPlan.operation||(/删除|移除/.test(request)?'delete':/列出|有哪些/.test(request)?'list':'create');if(operation==='list'){const rows=skillItems();if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:rows.length?'当前共有 '+rows.length+' 个 Skill：\n'+rows.map((item,index)=>(index+1)+'. 《'+itemTitle(item)+'》｜'+clean(item.summary).slice(0,160)).join('\n'):'当前还没有 Skill。',toolExecution:{target:'skill',operation:'list',status:'succeeded',count:rows.length},createdAt:new Date().toISOString()});return}if(operation==='delete'){const targets=findLibraryTarget(request,{...semanticPlan,query:[semanticPlan.title,semanticPlan.query,'skill'].filter(Boolean).join(' ')}).filter(item=>skillItems().some(skill=>skill.id===item.id));if(targets.length!==1){if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:targets.length?'找到多个可能的 Skill：'+targets.map(item=>'《'+itemTitle(item)+'》').join('、')+'。请写出准确标题。':'没有找到要删除的 Skill。',toolExecution:{target:'skill',operation:'delete',status:'needs_clarification'},createdAt:new Date().toISOString()});return}const item=targets[0];window.state.library=library().filter(entry=>entry.id!==item.id);[d.defaultPersona,...(d.custom||[])].filter(Boolean).forEach(person=>person.skillIds=(person.skillIds||[]).filter(id=>id!==item.id));d.deletedSkillIds=[...new Set([...(d.deletedSkillIds||[]),item.id])];save();await window.qingliLibraryPersistenceV26?.persistLibrary?.();const remains=await window.qingliLibraryPersistenceV26?.getAll?.()||[];if(remains.some(entry=>entry.id===item.id))throw new Error('Skill 删除回读仍存在');if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:'已实际删除 Skill《'+itemTitle(item)+'》，并从所有人格的挂载列表中移除。',toolExecution:{target:'skill',operation:'delete',status:'succeeded',skillId:item.id},createdAt:new Date().toISOString()});return}pending.text='正在根据任务目标生成 Skill…';save();render();const skillPrompt=['你是 Agent Skill 设计器。创建一份可执行的 SKILL.md。','只输出 Markdown；开头 YAML frontmatter 只含 name 和 description。正文必须包含目标、执行步骤、所需上下文、结果要求、失败回退和验证清单。name 使用小写英文、数字和连字符。不要代码围栏。','【用户目标】\n'+clean(semanticPlan.goal||request),'【当前人格】\n'+clean(a.persona),'【挂载世界书】\n'+worldbookContext(a)].join('\n\n'),raw=modelText(await withTimeout(window.qingliV86.robustCallApi(skillPrompt,{temperature:.28,timeout:60000,retries:1}),70000));if(typeof window.qingliAddSkillSource!=='function')throw new Error('Skill 保存器尚未加载');const item=await window.qingliAddSkillSource(raw,'AI-SKILL.md');if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:'已生成、保存并挂载 Skill《'+itemTitle(item)+'》。可在人格管理的 Skills 页面查看、停用或删除。',toolExecution:{target:'skill',operation:'create',status:'succeeded',skillId:item.id},createdAt:new Date().toISOString()});return;
+      activeToolTarget={target:'skill',operation:semanticPlan.operation||'create'};const at=history.indexOf(pending),operation=semanticPlan.operation||(/删除|移除/.test(request)?'delete':/列出|有哪些/.test(request)?'list':'create');if(operation==='list'){const rows=skillItems();if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:rows.length?'当前共有 '+rows.length+' 个 Skill：\n'+rows.map((item,index)=>(index+1)+'. 《'+itemTitle(item)+'》｜'+clean(item.summary).slice(0,160)).join('\n'):'当前还没有 Skill。',toolExecution:{target:'skill',operation:'list',status:'succeeded',count:rows.length},createdAt:new Date().toISOString()});return}if(operation==='delete'){const targets=findLibraryTarget(request,{...semanticPlan,query:[semanticPlan.title,semanticPlan.query,'skill'].filter(Boolean).join(' ')}).filter(item=>skillItems().some(skill=>skill.id===item.id));if(targets.length!==1){if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:targets.length?'找到多个可能的 Skill：'+targets.map(item=>'《'+itemTitle(item)+'》').join('、')+'。请写出准确标题。':'没有找到要删除的 Skill。',toolExecution:{target:'skill',operation:'delete',status:'needs_clarification'},createdAt:new Date().toISOString()});return}const item=targets[0];window.state.library=library().filter(entry=>entry.id!==item.id);[d.defaultPersona,...(d.custom||[])].filter(Boolean).forEach(person=>person.skillIds=(person.skillIds||[]).filter(id=>id!==item.id));d.deletedSkillIds=[...new Set([...(d.deletedSkillIds||[]),item.id])];save();await window.qingliLibraryPersistenceV26?.persistLibrary?.();const remains=await window.qingliLibraryPersistenceV26?.getAll?.()||[];if(remains.some(entry=>entry.id===item.id))throw new Error('Skill 删除回读仍存在');if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:'已实际删除 Skill《'+itemTitle(item)+'》，并从所有人格的挂载列表中移除。',toolExecution:{target:'skill',operation:'delete',status:'succeeded',skillId:item.id},createdAt:new Date().toISOString()});return}pending.text='正在根据任务目标生成 Skill…';save();render();const skillPrompt=['你是 Agent Skill 设计器。创建一份可执行的 SKILL.md。','只输出 Markdown；开头 YAML frontmatter 只含 name 和 description。正文必须包含目标、执行步骤、所需上下文、结果要求、失败回退和验证清单。name 使用小写英文、数字和连字符。不要代码围栏。','【用户目标】\n'+clean(semanticPlan.goal||request),'【当前人格】\n'+clean(a.persona),'【挂载世界书】\n'+worldbookContext(a)].join('\n\n'),raw=modelText(await withTimeout(window.qingliV86.robustCallApi(skillPrompt,{writingRules:true,temperature:.28,timeout:60000,retries:1}),70000));if(typeof window.qingliAddSkillSource!=='function')throw new Error('Skill 保存器尚未加载');const item=await window.qingliAddSkillSource(raw,'AI-SKILL.md');if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:'已生成、保存并挂载 Skill《'+itemTitle(item)+'》。可在人格管理的 Skills 页面查看、停用或删除。',toolExecution:{target:'skill',operation:'create',status:'succeeded',skillId:item.id},createdAt:new Date().toISOString()});return;
      }
      if(semanticPlan&&semanticPlan.tool==='library_write'&&semanticPlan.operation==='create'){
-      activeToolTarget={target:'library',operation:'create'};pending.text='正在整理新资料的完整正文…';save();render();const createPrompt=[worldbookRule(a),'你是资料库内容创建器。根据用户要求创建一份可独立复用的完整资料，不要输出聊天记录、解释、JSON 或代码围栏。内容必须有准确标题、清晰结构和足够细节，不得编造与已挂载世界书冲突的事实。','【用户要求】\n'+request,attachmentText?'【本次文件分段读取结果】\n'+attachmentText:'','【近期聊天】\n'+historyText()].filter(Boolean).join('\n\n'),body=revisedLibraryText(modelText(await withTimeout(window.qingliV86.robustCallApi(createPrompt,{temperature:.35,timeout:90000,retries:1}),100000)));if(!body)throw new Error('没有生成有效资料正文');const title=clean(semanticPlan.title)||contentTitle(body)||requestTitle(request)||'助理新建资料',type=/世界书|世界观/.test(request)?'worldbook':/角色|人设/.test(request)?'character':/剧情/.test(request)?'story':'integrated',item={id:uid('library'),type,title,sourceApp:'我的助理',summary:summarizeLibraryText(body),fullContent:body,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};window.state.library.unshift(item);save();await window.qingliLibraryPersistenceV26?.persistLibrary?.(item.id);const stored=await window.qingliLibraryPersistenceV26?.getAll?.()||[];if(!stored.some(entry=>entry.id===item.id&&itemContent(entry)===body))throw new Error('新资料保存回读失败');const at=history.indexOf(pending);if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:'已创建并保存资料《'+title+'》，共 '+body.length+' 字。完整正文可在资料库查看，也可以继续让我修改。',files:[{name:title+'.txt',type:'text/plain;charset=utf-8',size:body.length,content:body}],toolExecution:{target:'library',operation:'create',status:'succeeded',libraryId:item.id},createdAt:new Date().toISOString()});return;
+      activeToolTarget={target:'library',operation:'create'};pending.text='正在整理新资料的完整正文…';save();render();const createPrompt=[worldbookRule(a),'你是资料库内容创建器。根据用户要求创建一份可独立复用的完整资料，不要输出聊天记录、解释、JSON 或代码围栏。内容必须有准确标题、清晰结构和足够细节，不得编造与已挂载世界书冲突的事实。','【用户要求】\n'+request,attachmentText?'【本次文件分段读取结果】\n'+attachmentText:'','【近期聊天】\n'+historyText()].filter(Boolean).join('\n\n'),body=revisedLibraryText(modelText(await withTimeout(window.qingliV86.robustCallApi(createPrompt,{writingRules:true,temperature:.35,timeout:90000,retries:1}),100000)));if(!body)throw new Error('没有生成有效资料正文');const title=clean(semanticPlan.title)||contentTitle(body)||requestTitle(request)||'助理新建资料',type=/世界书|世界观/.test(request)?'worldbook':/角色|人设/.test(request)?'character':/剧情/.test(request)?'story':'integrated',item={id:uid('library'),type,title,sourceApp:'我的助理',summary:summarizeLibraryText(body),fullContent:body,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};window.state.library.unshift(item);save();await window.qingliLibraryPersistenceV26?.persistLibrary?.(item.id);const stored=await window.qingliLibraryPersistenceV26?.getAll?.()||[];if(!stored.some(entry=>entry.id===item.id&&itemContent(entry)===body))throw new Error('新资料保存回读失败');const at=history.indexOf(pending);if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:'已创建并保存资料《'+title+'》，共 '+body.length+' 字。完整正文可在资料库查看，也可以继续让我修改。',files:[{name:title+'.txt',type:'text/plain;charset=utf-8',size:body.length,content:body}],toolExecution:{target:'library',operation:'create',status:'succeeded',libraryId:item.id},createdAt:new Date().toISOString()});return;
      }
      if(semanticPlan&&semanticPlan.tool==='library_write'&&semanticPlan.operation==='delete'){
       activeToolTarget={target:'library',operation:'delete'};const targets=findLibraryTarget(request,semanticPlan),at=history.indexOf(pending);if(targets.length!==1){if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:targets.length?'找到多个可能的资料：'+targets.slice(0,8).map(item=>'《'+itemTitle(item)+'》').join('、')+'。请写出准确标题。':'没有找到要删除的资料。',toolExecution:{target:'library',operation:'delete',status:'needs_clarification'},createdAt:new Date().toISOString()});return}const item=targets[0];window.state.library=library().filter(entry=>entry.id!==item.id);save();await window.qingliLibraryPersistenceV26?.persistLibrary?.();const remains=await window.qingliLibraryPersistenceV26?.getAll?.()||[];if(remains.some(entry=>entry.id===item.id))throw new Error('资料删除回读仍存在');if(at>=0)history.splice(at,1,{id:uid('message'),role:'assistant',text:'已实际删除资料《'+itemTitle(item)+'》，并完成持久化回读确认。',toolExecution:{target:'library',operation:'delete',status:'succeeded',libraryId:item.id},createdAt:new Date().toISOString()});return;
@@ -19968,7 +20006,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     let raw='',lastError=null;
     // 空响应通常是接口偶发断流或返回了结构化对象；统一提取正文并自动重试一次。
     for(let attempt=0;attempt<2&&!raw;attempt++){
-      try{raw=modelText(await withTimeout(window.qingliV86.robustCallApi(prompt,{temperature:exportSpec ? .28 : .42,timeout:30000,retries:1}),35000));if(!raw)lastError=new Error('接口返回空内容');}
+      try{raw=modelText(await withTimeout(window.qingliV86.robustCallApi(prompt,{writingRules:true,temperature:exportSpec ? .28 : .42,timeout:30000,retries:1}),35000));if(!raw)lastError=new Error('接口返回空内容');}
       catch(error){lastError=error;}
     }
     if(!raw&&lastError)throw lastError;
@@ -19977,7 +20015,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     if(!exportSpec&&claimsUnverifiedToolRun(parsed.chat))parsed.chat='这次没有收到程序执行回执，因此我不能声称已经操作生成器或保存资料。请明确写出要使用的生成器和生成要求后重试。';
     if(exportSpec&&!parsed.file){
      const repairPrompt=['你刚才没有按要求提供可导出的文件正文。现在重新完成任务，不要解释原因。',artifactRules(exportSpec),'【用户原始任务】\n'+request,'【近期聊天记录】\n'+historyText(),recentActionText?'【近期动作描写｜禁止复用或近似改写】\n'+recentActionText:'','【刚才的不合格回复，仅用于了解缺失内容】\n'+raw,attachmentText?'【本次文件正文】\n'+attachmentText:''].filter(Boolean).join('\n\n');
-     raw=modelText(await withTimeout(window.qingliV86.robustCallApi(repairPrompt,{temperature:.2,timeout:30000,retries:1}),35000));
+     raw=modelText(await withTimeout(window.qingliV86.robustCallApi(repairPrompt,{writingRules:true,temperature:.2,timeout:30000,retries:1}),35000));
      parsed=parseArtifact(raw,exportSpec);
      if(!parsed.file||!clean(parsed.file.content))throw new Error('AI 没有生成有效的文件正文，请重试并明确要整理的内容。');
     }
@@ -21503,17 +21541,17 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   measure();setTimeout(measure,120);window.qingliMeasureViewportShell=measure;
 })();
 </script>
-<script src="library-search.js"></script>
-<script src="tavern-export.js"></script>
-<script src="card-data.js"></script>
-<script src="project-state.js"></script>
-<script src="style-workspace.js"></script>
-<script src="text-response.js"></script>
-<script src="card-library.js"></script>
-<script src="generator-runtime.js"></script>
-<script src="project-workbench.js"></script>
-<script src="tutorials.js"></script>
-<script src="assistant-guide.js"></script>
-<script src="../bridge.js"></script>
+<script src="library-search.js?v=8.9.10"></script>
+<script src="tavern-export.js?v=8.9.10"></script>
+<script src="card-data.js?v=8.9.10"></script>
+<script src="project-state.js?v=8.9.10"></script>
+<script src="style-workspace.js?v=8.9.10"></script>
+<script src="text-response.js?v=8.9.10"></script>
+<script src="card-library.js?v=8.9.10"></script>
+<script src="generator-runtime.js?v=8.9.10"></script>
+<script src="project-workbench.js?v=8.9.10"></script>
+<script src="tutorials.js?v=8.9.10"></script>
+<script src="assistant-guide.js?v=8.9.10"></script>
+<script src="../bridge.js?v=8.9.10"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
   function policy(app){
     const stored=window.state.settings.generatorCalls?.[app]||{},single=['character','beauty','htmlgen','regex','greeting'].includes(app);
     const bounded=(v,d)=>Math.max(1,Math.min(20,Math.floor(Number(v)||d)));
-    const tagMax=bounded(stored.tagMax,7),genMax=bounded(stored.genMax,single?1:3);
+    const tagMax=Math.min(['greeting','regex'].includes(app)?7:20,bounded(stored.tagMax,7)),genMax=bounded(stored.genMax,single?1:3);
     return {tagMin:Math.min(tagMax,bounded(stored.tagMin,5)),tagMax,genMin:Math.min(genMax,bounded(stored.genMin,single?1:3)),genMax};
   }
   function parse(raw){const source=text(raw).replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');return JSON.parse(source)}
@@ -19,11 +19,11 @@
   }
   function save(){window.saveState()}
   const signature=value=>{let hash=2166136261;for(const c of value){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619)}return (hash>>>0).toString(36)+':'+value.length};
-  async function run(app,prompt,{onProgress=()=>{},onPartial=()=>{},signal,resume=false}={}){
+  async function run(app,prompt,{onProgress=()=>{},onPartial=()=>{},signal,resume=false,sessionKey=app}={}){
     if(running)throw Error('已有内容生成任务正在执行');
     const state=window.state,p=policy(app),key=signature(prompt);state.generatorSessions||={};
-    let session=state.generatorSessions[app];
-    if(!resume||session?.key!==key)session=state.generatorSessions[app]={key,prompt,parts:[],complete:false,createdAt:new Date().toISOString()};
+    let session=state.generatorSessions[sessionKey];
+    if(!resume||session?.key!==key)session=state.generatorSessions[sessionKey]={key,prompt,parts:[],complete:false,createdAt:new Date().toISOString()};
     running=true;let lastFinish='',count=0;
     try{
       session.complete=false;session.error='';
@@ -43,7 +43,7 @@
           if(Date.now()-lastCheckpoint>800){lastCheckpoint=Date.now();save()}
         };
         let raw;
-        try{raw=await request(instruction,{signal,stream:true,onPartial:partial,onResponse:meta=>{finish=meta.finishReason||''}})}
+        try{raw=await request(instruction,{writingRules:true,signal,stream:true,onPartial:partial,onResponse:meta=>{finish=meta.finishReason||''}})}
         catch(error){
           session.complete=false;session.updatedAt=new Date().toISOString();save();await window.qingliProjectStore.flush();
           const cancelled=signal?.aborted||error.name==='AbortError'&&!/signal is aborted|without reason/i.test(error.message||'');
@@ -83,6 +83,7 @@
       if(app==='stylegen')state.styleWorkspaceOutput=result.text;
       if(app==='htmlgen'&&state.currentApp===app){window.saveHtmlGenDraft?.();window.refreshHtmlGenPreview?.()}
       save();if(state.currentApp===app)show(result.text);status(app,result.complete?'生成完成，调用 '+result.calls+' 次':'内容已保留，仍有未完成部分，可继续生成。');
+      if(result.complete)await window.qingliProjects?.autoSave(app);
       if(state.currentApp===app&&app==='novel'&&state.settings.novelGraphs?.enabled&&state.settings.novelGraphs.autoUpdate)await window.qingliUpdateNovelGraphs?.(true);
       return result.text;
     }catch(error){status(app,'生成未完成：'+error.message+'。已返回的正文已保留。');throw error}
@@ -93,9 +94,9 @@
     if(!box)return;box.textContent=value;
     if(window.state.generatorSessions?.[app]?.complete===false){const b=document.createElement('button');b.type='button';b.className='action';b.textContent='继续未完成内容';b.onclick=()=>generate(app,true).catch(e=>window.toast(e.message));box.append(b)}
   }
-  function settingsHtml(){return `<details class="card blue" id="generatorCallSettings"><summary><b>各生成器 AI 调用次数</b></summary><p class="small">按任务在最少和最多次数之间完成；失败保留已有内容。次数包含本轮请求，不做隐藏重试。文本输出不设置单次字数上限，接口本身的长度限制仍可能需要继续生成。</p><div class="generatorCallGrid">${Object.entries(names).map(([app,name])=>{const p=policy(app);return `<fieldset><legend>${name}</legend>${[['tagMin','标签最少'],['tagMax','标签最多'],['genMin','生成最少'],['genMax','生成最多']].map(([key,label])=>`<label>${label}<input type="number" min="1" max="20" value="${p[key]}" aria-label="${name}${label}" onchange="qingliGeneratorRuntime.setPolicy('${app}','${key}',this.value)"></label>`).join('')}</fieldset>`}).join('')}</div></details>`}
+  function settingsHtml(){return `<details class="card blue" id="generatorCallSettings"><summary><b>各生成器 AI 调用次数</b></summary><p class="small">按任务在最少和最多次数之间完成；失败保留已有内容。次数包含本轮请求，不做隐藏重试。文本输出不设置单次字数上限，接口本身的长度限制仍可能需要继续生成。</p><div class="generatorCallGrid">${Object.entries(names).map(([app,name])=>{const p=policy(app);return `<fieldset><legend>${name}</legend>${[['tagMin','标签最少'],['tagMax','标签最多'],['genMin','生成最少'],['genMax','生成最多']].map(([key,label])=>{const ceiling=key.startsWith('tag')&&['greeting','regex'].includes(app)?7:20;return `<label>${label}<input type="number" min="1" max="${ceiling}" value="${p[key]}" aria-label="${name}${label}" onchange="qingliGeneratorRuntime.setPolicy('${app}','${key}',this.value)"></label>`}).join('')}</fieldset>`}).join('')}</div></details>`}
   function setPolicy(app,key,value){
-    const settings=window.state.settings;settings.generatorCalls||={};const p=policy(app);p[key]=Math.max(1,Math.min(20,Math.floor(Number(value)||1)));
+    const settings=window.state.settings;settings.generatorCalls||={};const p=policy(app);p[key]=Math.max(1,Math.min(key.startsWith('tag')&&['greeting','regex'].includes(app)?7:20,Math.floor(Number(value)||1)));
     if(key.endsWith('Min'))p[key.replace('Min','Max')]=Math.max(p[key],p[key.replace('Min','Max')]);else p[key.replace('Max','Min')]=Math.min(p[key],p[key.replace('Max','Min')]);
     settings.generatorCalls[app]=p;save();const panel=q('generatorCallSettings');if(panel){const open=panel.open;panel.outerHTML=settingsHtml();q('generatorCallSettings').open=open}
   }
@@ -123,7 +124,44 @@
   window.autoAssignHtmlGenTags=()=>matchDecorative('htmlgen').catch(error=>window.toast(error.message));
   window.autoPickNovelTags=()=>window.autoPickTags('novel').catch(error=>window.toast(error.message));
   window.qingliContinueGeneration=()=>generate(window.state.currentApp,true).catch(error=>window.toast(error.message));
-  const oldSettings=window.renderSettings;window.renderSettings=function(){const r=oldSettings.apply(this,arguments);q('generatorCallSettings')?.remove();q('settingsContent')?.insertAdjacentHTML('beforeend',settingsHtml());if(!q('generatorCallSettings'))q('appContent')?.insertAdjacentHTML('beforeend',settingsHtml());return r};
+  function presetText(){
+    const preset=window.state.settings.tavernWritingPreset;
+    return preset?.enabled===false?'':(preset?.prompts||[]).map(row=>'【'+row.name+'】\n'+row.content).join('\n\n');
+  }
+  function parsePreset(value){
+    const prompts=new Map((Array.isArray(value?.prompts)?value.prompts:[]).filter(row=>row?.identifier!=null).map(row=>[String(row.identifier),row]));
+    const orders=Array.isArray(value.prompt_order)?value.prompt_order:[];
+    const valid=orders.filter(row=>Array.isArray(row?.order));
+    const order=(valid.find(row=>Number(row.character_id)===100001)||valid.find(row=>Number(row.character_id)===100000)||valid[0])?.order;
+    const rows=order?order.filter(row=>row&&row.enabled!==false).map(row=>prompts.get(String(row.identifier))):[...prompts.values()].filter(row=>row.enabled!==false);
+    return rows.filter(row=>row&&!row.marker&&typeof row.content==='string'&&text(row.content)).map(row=>({name:text(row.name||row.identifier)||'预设提示',content:text(row.content)}));
+  }
+  async function importPreset(file){
+    if(!file)return;
+    try{
+      const prompts=parsePreset(JSON.parse(await file.text()));
+      if(!prompts.length)throw Error('预设里没有启用的提示词');
+      window.state.settings.tavernWritingPreset={name:file.name,prompts,enabled:true};save();renderPreset();
+    }catch(error){window.toast('无法导入酒馆预设：'+error.message)}
+  }
+  function managePreset(remove=false){
+    const settings=window.state.settings,preset=settings.tavernWritingPreset;
+    if(!preset)return;
+    if(remove)delete settings.tavernWritingPreset;else preset.enabled=preset.enabled===false;
+    save();renderPreset();
+  }
+  function renderPreset(){
+    q('tavernPresetSettings')?.remove();
+    const anchor=q('generatorCallSettings');if(!anchor)return;
+    anchor.insertAdjacentHTML('afterend','<section class="card blue" id="tavernPresetSettings"><div class="title">酒馆写作预设</div><p id="tavernPresetInfo" class="small"></p><label>导入酒馆预设 JSON<input type="file" accept=".json,application/json"></label><div class="btns"><button type="button" class="action" data-toggle></button><button type="button" class="action" data-remove>移除预设</button></div></section>');
+    const panel=q('tavernPresetSettings'),preset=window.state.settings.tavernWritingPreset;
+    q('tavernPresetInfo').textContent=preset?preset.name+' · '+preset.prompts.length+' 条提示 · '+(preset.enabled===false?'已停用':'已启用'):'导入后，正文生成会先读取预设，输出仍按所选工具的格式组织。';
+    panel.querySelector('input').onchange=event=>importPreset(event.target.files[0]);
+    const toggle=panel.querySelector('[data-toggle]'),remove=panel.querySelector('[data-remove]');
+    toggle.textContent=preset?.enabled===false?'启用':'停用';toggle.hidden=remove.hidden=!preset;
+    toggle.onclick=()=>managePreset();remove.onclick=()=>managePreset(true);
+  }
+  const oldSettings=window.renderSettings;window.renderSettings=function(){const r=oldSettings.apply(this,arguments);q('generatorCallSettings')?.remove();q('settingsContent')?.insertAdjacentHTML('beforeend',settingsHtml());if(!q('generatorCallSettings'))q('appContent')?.insertAdjacentHTML('beforeend',settingsHtml());renderPreset();return r};
   window.generateCurrent=()=>generate(window.state.currentApp).catch(error=>window.toast(error.message));
   window.generateNovelCurrent=()=>generate('novel').catch(error=>window.toast(error.message));
   window.generateStyleCurrent=()=>generate('stylegen').catch(error=>window.toast(error.message));
@@ -142,5 +180,5 @@
     if(session?.parts?.length&&field){const value=session.parts.join('');window.state.currentOutput=value;window.state.currentPrompt=session.prompt;if(field.matches('textarea,input'))field.value=value;else{field.className='output';field.textContent=value}status(app,session.complete?'已恢复上次生成结果':running?'正在生成，已恢复当前内容':'已恢复未完成内容，可继续生成')}
     setTimeout(()=>{if(window.state.currentApp===app)refreshReferences()},300);return result;
   };
-  window.qingliGeneratorRuntime={policy,setPolicy,run,request,parse,context,generate,names,get busy(){return running}};
+  window.qingliGeneratorRuntime={policy,setPolicy,run,request,parse,context,generate,names,presetText,parsePreset,get busy(){return running}};
 })();

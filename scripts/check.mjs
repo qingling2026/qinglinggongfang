@@ -19,6 +19,6 @@ let scripts=0;
 for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
     new vm.Script(match[1],{filename:'app/index.html-script-'+(++scripts)});
 }
-if(!html.includes('../storage.js')||!html.includes('../bridge.js'))throw Error('Missing extension bridge');
+if(!html.includes('../storage.js?v=')||!html.includes('../bridge.js?v='))throw Error('Missing versioned extension bridge');
 if(html.includes("navigator.serviceWorker.register('./service-worker.js')"))throw Error('Unexpected PWA registration');
 console.log('Extension manifest, JavaScript and '+scripts+' app script tags passed');

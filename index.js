@@ -322,7 +322,7 @@ function buildDialog() {
       <footer class="qw-status" data-status role="status">正在加载工坊…</footer>
     </section>`;
     frame = dialog.querySelector('iframe');
-    const url = new URL('app/index.html', base); url.searchParams.set('qingliScope', settings().scope); url.searchParams.set('bridgeToken', token);
+    const url = new URL('app/index.html', base); url.searchParams.set('qingliScope', settings().scope); url.searchParams.set('bridgeToken', token); url.searchParams.set('v', '8.9.10');
     frame.src = url.href;
     const independentFields = { apiBase: dialog.querySelector('[data-independent-base]'), apiKey: dialog.querySelector('[data-independent-key]'), model: dialog.querySelector('[data-independent-model]') };
     const paintIndependent = () => { const saved = settings().independent || {}; independentFields.apiBase.value = saved.apiBase || ''; independentFields.apiKey.value = saved.apiKey || ''; independentFields.model.value = saved.model || ''; };
@@ -384,7 +384,7 @@ export function onEnable() {
     const settingsContainer = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (settingsContainer && !document.getElementById('qingli-workshop-settings')) {
         const node = document.createElement('div'); node.id = 'qingli-workshop-settings'; node.className = 'extension_container';
-        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.6 · 工坊 4.2（8.9.7）</small></div></div>';
+        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.7 · 工坊 4.3（8.9.10）</small></div></div>';
         node.querySelector('button').onclick = open; settingsContainer.appendChild(node);
     }
     const menu = document.getElementById('extensionsMenu');
