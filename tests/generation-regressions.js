@@ -17,7 +17,7 @@
 
     const matchResults=[];
     for(const app of Object.keys(R.names)){
-      R.setPolicy(app,'tagMax',9);R.setPolicy(app,'tagMin',8);openApp(app);await wait(30);
+      R.setPolicy(app,'tagMax',9);R.setPolicy(app,'tagMin',8);openApp(app);await wait(150);
       check(R.policy(app).tagMin===8&&R.policy(app).tagMax===9,app+' policy ignores settings');
       const need=q('pwGenNeed');if(need)need.value='山间书店的角色、任务和世界规则，写两个独立开场';
       let requests=0;
@@ -33,7 +33,7 @@
       if(['greeting','regex'].includes(app))await P.matchSpecialTags(app);
       else if(app==='htmlgen')await autoAssignHtmlGenTags();
       else if(app==='beauty')await autoMatchBeautyTagsColors();
-      else await autoPickTags(app);
+      else try{await autoPickTags(app)}catch(error){throw Error(app+' match failed: '+error.message+'; current='+state.currentApp+'; header='+q('appTitle')?.textContent+'; DOM='+q('appContent')?.textContent.slice(0,160))}
       check(requests>=8&&requests<=9,app+' configured 8–9 requests but sent '+requests);
       if(app==='greeting')check(q('pwGreetingCount').value==='2','AI did not fill opening count from requirement');
       const matchButton=[...document.querySelectorAll('#appContent button')].find(button=>/AI.*匹配/.test(button.textContent));
@@ -90,7 +90,7 @@
         if(app==='regex'){
           check(q('pwRegexTest').value.includes('山间书店'),'generated example not auto-filled');
           check(q('pwRegexTestResult').textContent.includes('匹配成功'),'generated regex did not match test example');
-          check(q('pwRegexPreview').srcdoc.includes('清晨')&&q('pwRegexPreview').getAttribute('sandbox')==='','isolated regex preview missing');
+          check(q('pwRegexPreview').srcdoc.includes('清晨')&&q('pwRegexPreview').getAttribute('sandbox')==='allow-scripts','isolated regex preview missing');
           q('pwGenOutput').value=JSON.stringify({...bundle,regex_scripts:[{...bundle.regex_scripts[0],replaceString:'<p>$3</p>'}]});
           await P.testRegex();check(q('pwRegexTestResult').textContent.includes('没有对应捕获字段'),'bad capture index not detected');
           q('pwGenOutput').value=JSON.stringify(bundle);

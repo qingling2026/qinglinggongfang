@@ -183,7 +183,7 @@ try{
     }
     await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;w.openApp('character');})()`);
     const generated=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;await w.generateCurrent();return w.state.currentOutput;})()`);
-    assert(generated.includes('independent reply'));
+    assert(generated.includes('independent reply'),JSON.stringify({generated,diagnostic:await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;return {app:w.state.currentApp,session:w.state.generatorSessions?.character,status:w.document.getElementById('generatorRunStatus')?.textContent,out:w.document.getElementById('out')?.textContent}})()`)}));
     assert(JSON.stringify(independentCalls.at(-1)).includes('星海港口'));
     const savedId=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;await w.saveCurrentToLibrary();return w.state.library[0].id;})()`);
     await evaluate(`document.querySelector('[data-refresh]').click()`);await waitFor(`Array.from(document.querySelector('[data-library]').options).some(o=>o.value===${JSON.stringify(savedId)})`);
@@ -238,6 +238,8 @@ try{
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.localStorage.getItem('persistent-test')`),null);
     const regressionCases=fs.readFileSync(path.join(root,'tests/generation-regressions.js'),'utf8');
     console.log('Community generation regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(regressionCases)})`));
+    const previewCases=fs.readFileSync(path.join(root,'tests/regex-preview-regressions.js'),'utf8');
+    console.log('Card preview regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(previewCases)})`));
     await evaluate(`(async()=>{const module=await import('/scripts/extensions/third-party/qingli-workshop/index.js');module.onDisable();return true;})()`);
     assert.equal(await evaluate(`!!document.querySelector('dialog')`),false);
     assert.equal(await evaluate(`document.getElementById('host-chat').textContent`),'Host chat remains untouched');

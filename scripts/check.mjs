@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
 if(!fs.statSync(path.join(root,'app/announcement.css')).isFile())throw Error('Missing announcement stylesheet');
+if(!fs.statSync(path.join(root,'app/regex-preview.js')).isFile())throw Error('Missing card preview module');
+const previewSyntax=spawnSync(process.execPath,['--check',path.join(root,'app/regex-preview.js')],{encoding:'utf8'});if(previewSyntax.status!==0)throw Error(previewSyntax.stderr);
 for(const name of [manifest.js,manifest.css,'bridge.js','storage.js','generation.js','tavern-context.js','tavern-service.js','tavern-projects.js','workshop-controller.js','workshop-ui.js','workshop.css','app/index.html','app/styles.css','app/tavern-export.js','app/library-search.js','app/card-data.js','app/project-state.js','app/card-library.js','app/style-workspace.js','app/text-response.js','app/generator-runtime.js','app/project-workbench.js','app/tutorials.js','app/assistant-guide.js',...Array.from({length:11},(_,i)=>'app/tutorials/step-'+String(i+1).padStart(2,'0')+'.jpg')]){
     if(!name||!fs.statSync(path.join(root,name)).isFile())throw Error('Missing extension file: '+name);
     if(/\.(?:js|mjs)$/.test(name)){
