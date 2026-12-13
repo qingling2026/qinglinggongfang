@@ -131,7 +131,7 @@
       applyDraftState(task.target,draft);
       if(task.target==='regex'){
         const desired=regexModeForTask(task),root=store().drafts.regex||={};
-        if(root.mode!==desired){const prior=clone(draftFor('regex'));root.mode=desired;const next=draftFor('regex');for(const key of ['need','name','refs','greetingTags'])next[key]=clone(prior[key])}
+        if(root.mode!==desired){const prior=clone(draftFor('regex'));root.mode=desired;const next=draftFor('regex');for(const key of ['need','name','refs','greetingTags','layerNotes'])next[key]=clone(prior[key])}
         window.state.currentOutput=draftFor('regex').output||'';window.state.currentPrompt=window.state.generatorSessions?.[specialKey('regex')]?.prompt||'';
       }
       window.openApp(task.target);
@@ -278,14 +278,28 @@
     const greetings=items.filter(item=>item.type==='greeting').flatMap(item=>{try{const value=JSON.parse(body(item));if(value.schema==='qingli.greetings/v1')return [value.first_mes,...value.alternate_greetings].filter(trim)}catch{}return [body(item)]});if(greetings.length)data.first_mes=greetings.shift();
     data.alternate_greetings=[...new Set([...(data.alternate_greetings||[]),...greetings].filter(value=>value!==data.first_mes))];
     const regexMaterials=items.filter(item=>item.type==='regex').map(item=>window.qingliTavern.regexMaterial(item));
+    const menus=regexMaterials.filter(material=>material.openingMenu&&material.openingGreetings.length);
+    if(menus.length){
+      const menu=menus.at(-1),menuMarkers=new Set(menus.map(row=>row.openingMarker));
+      if(prior?.data?.extensions?.qingli_opening_menu?.marker)menuMarkers.add(prior.data.extensions.qingli_opening_menu.marker);
+      const all=[data.first_mes,...data.alternate_greetings,...menus.flatMap(row=>row.openingGreetings.map(greeting=>greeting.text))];
+      data.first_mes=menu.openingMarker;
+      data.alternate_greetings=[...new Set(all.filter(value=>trim(value)&&!menuMarkers.has(value)))];
+      data.extensions.qingli_opening_menu={marker:menu.openingMarker,scriptIds:menu.scripts.map(script=>script.id)};
+      for(const material of menus){
+        const bindings=material.openingGreetings.map(row=>({...row,swipe:data.alternate_greetings.indexOf(row.text)+1}));
+        for(const script of material.scripts)script.replaceString=window.qingliRegexPreview.exportHtml(window.qingliRegexPreview.bindGreetings(script.replaceString,bindings));
+      }
+    }
     const openingMarkers=regexMaterials.map(material=>material.openingMarker).filter(Boolean);
     const openingScriptIds=new Set(regexMaterials.filter(material=>material.openingMarker).flatMap(material=>material.scripts.map(script=>script.id)));
-    for(const marker of new Set(openingMarkers))if(!data.first_mes.includes(marker))data.first_mes=[data.first_mes,marker].filter(Boolean).join('\n\n');
+    for(const marker of new Set(openingMarkers))if(!menus.length&&!data.first_mes.includes(marker))data.first_mes=[data.first_mes,marker].filter(Boolean).join('\n\n');
     const entries=sourceEntries(items),seen=new Set(entries.map(row=>text(row.content)));
     for(const result of results)for(const e of result.entries||[]){if(!e||!trim(e.content)||seen.has(e.content))continue;entries.push(entry(e.comment||e.name||'项目补充',e.content,e.keys||[]));seen.add(e.content)}
     if(!entries.length)throw Error('项目没有可导出的世界书内容');
     // 原始素材完整保存在独立条目；模型整理产物不能静默删去来源事实。
     const scripts=[...(data.extensions?.regex_scripts||[]),...sourceRegex(items)],unique=new Map(scripts.map(script=>[script.id||JSON.stringify(script),script]));
+    for(const material of menus)for(const script of material.scripts)unique.set(script.id,script);
     const scriptIds=new Set([...unique.values()].map(script=>script.id).filter(Boolean));
     const rules=[...regexMaterials.flatMap(material=>material.entries),...results.flatMap(result=>result.regex_rules||[])];
     for(const rule of rules){
@@ -372,6 +386,24 @@
     '消息数据结构':['具名标签包裹','逐字段标签','固定分隔符字段','多行正文捕获','列表字段','允许空字段','精确捕获顺序','兼容换行与空白'],
     '显示与触发':['每轮助手消息','独立开场标记','按关键词触发世界书','常驻输出规则','原生折叠面板','窄屏纵排','宽屏分栏','保留原消息正文']
   };
+  const GREETING_EXTRA={
+    '开局身份':['自定义USER身份','原设定身份','新入学学生','初到城镇的旅人','受邀来访者','接任经营者','临时委托人','危机幸存者','失忆者但保留选择权','回归故地者','角色旧识','阵营新成员'],
+    '互动入口':['回应一个问题','接收或拒绝委托','选择调查方向','选择同行对象','选择身份背景','选择开场路线','自由填写行动','先观察再回应','保留多个回应方式','最后一句留给用户','不强行推进关系','不替用户做决定'],
+    '对白与角色口吻':['有角色专属称呼','自然短对白','言外之意','含蓄试探','克制疏离','热情但有分寸','轻松逗趣','急促提醒','职业习惯入对白','不用同一套问候','避免说明书口吻','不重复前文措辞'],
+    '多开场差异':['时间不同','地点不同','初始关系不同','委托目标不同','冲突类型不同','登场人物不同','叙事氛围不同','同设定不同视角','剧情阶段不同','互斥路线分别写','每段独立完整','保留原开场不覆盖'],
+    '正文与界面分工':['纯叙事正文','正文含内嵌公告','正文含状态数据','原始HTML保留','原文段落保留','Markdown对白与强调','人物卡与故事分开','菜单只负责选择','默认开场与备用分开','原文复制不转义','不把正则写进对白','不混入写作解释'],
+    '衔接与一致性':['读取世界书原词','遵守人物知情范围','承接上一幕位置','承接当前时间','保留未解决冲突','动机推动行动','细节来源可追溯','新人物有引入依据','不擅改已有关系','能力有使用代价','给下一轮明确入口','不提前总结结局']
+  };
+  const REGEX_EXTRA={
+    '页面类型':['开场总目录','路线选择页','角色选择页','身份填写页','世界导览页','场景详情页','任务详情页','角色档案页','事件日志页','多层模拟器首页','面板加正文','仅消息样式转换'],
+    '层级与导航':['目录进入详情','详情返回目录','下一步与上一步','标签页切换','面包屑路径','多级章节导航','保留上一页筛选','保留表单选择','折叠分组','弹窗详情','侧栏导航','分页列表'],
+    '筛选与检索':['标题关键词搜索','正文全文搜索','标签多选筛选','场景与机制双筛选','全部与清除筛选','结果实时计数','无结果反馈','保留用户筛选条件','排序切换','仅显示已选','按角色筛选','按剧情阶段筛选'],
+    '表单与选择':['单选路线','多选特质','姓名与称呼输入','身份背景输入','条件解锁选项','下一步前检查必填','预览选择汇总','可撤回选择','清空当前选择','选项保留到上一层','不同路线独立填写','最终确认才执行'],
+    '酒馆动作':['只在本地切页','填入输入框不发送','确认后发送用户选择','切换默认与备用开场','复制原文HTML','复制纯文本摘要','定位指定开场','反馈未启用酒馆助手','防止重复点击发送','生成中禁止重复发送','占位符保留','不自动发送初始化消息'],
+    '正文呈现':['内嵌HTML渲染','原文段落保留','折叠正文','展开全文','不转义成代码块','正文与简介分区','复制与显示分离','多条原文独立绑定','代码示例单独标识','正文局部滚动','原文颜色与排版保留','禁止模型删减原文'],
+    '屏幕与排版':['电脑充分利用宽度','桌面双列','桌面三列','手机单列','平板自适应列数','长按钮自动换行','正文不横向溢出','表格局部横滑','固定操作区不遮挡','44px点击区','弹窗可滚动','详情层同样适配'],
+    '状态与反馈':['加载状态','空结果状态','字段校验提示','选择完成反馈','复制成功反馈','发送失败可重试','当前步骤指示','当前路线高亮','已读条目标记','按需展示帮助','按钮禁用状态','返回保留位置']
+  };
   function draftFor(app){
     const root=store().drafts[app]||={};
     const draft=app==='regex'&&root.mode==='opening'?(root.opening||={}):root;
@@ -379,6 +411,7 @@
     draft.words??=800;
     draft.count??=1;
     draft.greetingTags||={};
+    draft.layerNotes||={};
     return draft;
   }
   function saveDraft(app,persistDraft=true){
@@ -387,12 +420,13 @@
     draft.refs=Array.from({length:5},(_,i)=>q('pwRef'+i)?.value||'');
     for(const layer of document.querySelectorAll('#pwSpecial [data-tag-layer]')){
       draft.greetingTags[layer.dataset.tagLayer]=[...layer.querySelectorAll('.tag.on')].map(node=>node.dataset.value);
+      const note=layer.querySelector('[data-special-note]');if(note)draft.layerNotes[layer.dataset.tagLayer]=note.value;
     }
     if(persistDraft)save();
     return draft;
   }
   function specialLayers(app){
-    const base=app==='greeting'?GREETING_DIMENSIONS:{...REGEX_DIMENSIONS,...(window.qingliHtmlBeautyTags?.groups||window.HGTAGS?.beauty||{})};
+    const base=app==='greeting'?{...GREETING_DIMENSIONS,...GREETING_EXTRA}:{...REGEX_DIMENSIONS,...REGEX_EXTRA,...(window.qingliHtmlBeautyTags?.groups||window.HGTAGS?.beauty||{})};
     const saved=draftFor(app).greetingTags,preferences=store().specialTagPreferences?.[app]||{};
     return {...base,...Object.fromEntries(Object.keys({...saved,...preferences}).filter(key=>!base[key]&&GREETING_TAGS[key]&&(saved[key]?.length||preferences[key]?.added?.length||preferences[key]?.removed?.length)).map(key=>[key,GREETING_TAGS[key]]))};
   }
@@ -415,9 +449,9 @@
     if(section)section.open=true;
   }
   function specialTagPanel(app,draft,policy){
-    return `<section class="pwTagSection"><b>${app==='greeting'?'开场白分层标签':'功能与美化分层标签'}</b><div class="pwActions"><button id="pwMatchTags" class="pwButton" type="button" onclick="qingliProjects.matchSpecialTags('${app}')">AI 智能匹配标签 · ${policy.tagMin}–${policy.tagMax} 次</button></div><p id="pwMatchStatus" role="status"></p>${Object.keys(specialLayers(app)).map(key=>{
+    return `<section class="pwTagSection"><b>${app==='greeting'?'开场白分层标签':'功能与美化分层标签'}</b><p class="pwHint">${Object.keys(specialLayers(app)).length} 个功能分层；每层可添加标签与具体要求。匹配会同时填写该分层的补充。</p><div class="pwActions"><button id="pwMatchTags" class="pwButton" type="button" onclick="qingliProjects.matchSpecialTags('${app}')">AI 智能匹配标签 · ${policy.tagMin}–${policy.tagMax} 次</button></div><p id="pwMatchStatus" role="status"></p>${Object.keys(specialLayers(app)).map(key=>{
       const options=tagOptions(app,key),name=app==='greeting'?key:window.qingliHtmlBeautyTags.titles[key]||key;
-      return `<details data-tag-layer="${esc(key)}"><summary>${esc(name)}</summary><div class="tags">${options.map(tag=>`<button type="button" class="tag ${draft.greetingTags[key]?.includes(tag)?'on':''}" data-value="${esc(tag)}" onclick="this.classList.toggle('on');qingliProjects.saveDraft('${app}')">${esc(tag)}</button>`).join('')}</div>${app==='greeting'? `<div class="pwActions"><input aria-label="自定义标签" placeholder="输入新标签" maxlength="60"><button class="pwButton" type="button" onclick="qingliProjects.changeSpecialTag('${app}',this,false)">添加标签</button><select aria-label="要删除的标签"><option value="">选择标签</option>${options.map(tag=>`<option>${esc(tag)}</option>`).join('')}</select><button class="pwButton" type="button" onclick="qingliProjects.changeSpecialTag('${app}',this,true)">删除标签</button></div>`:''}</details>`;
+      return `<details data-tag-layer="${esc(key)}"><summary>${esc(name)} <span class="pwTagCount">${options.length} 项</span></summary><div class="tags">${options.map(tag=>`<button type="button" class="tag ${draft.greetingTags[key]?.includes(tag)?'on':''}" data-value="${esc(tag)}" onclick="this.classList.toggle('on');qingliProjects.saveDraft('${app}')">${esc(tag)}</button>`).join('')}</div><label>本层具体要求<textarea data-special-note placeholder="只补充此分层需要的结构、行为或细节" onchange="qingliProjects.saveDraft('${app}')">${esc(draft.layerNotes[key])}</textarea></label><div class="pwActions pwTagManagement"><input aria-label="自定义标签" placeholder="输入新标签" maxlength="60"><button class="pwButton" type="button" onclick="qingliProjects.changeSpecialTag('${app}',this,false)">添加标签</button><select aria-label="要删除的标签"><option value="">选择标签</option>${options.map(tag=>`<option>${esc(tag)}</option>`).join('')}</select><button class="pwButton" type="button" onclick="qingliProjects.changeSpecialTag('${app}',this,true)">删除标签</button></div></details>`;
     }).join('')}</section>`;
   }
   function referencePicker(app){const draft=draftFor(app);return `<details class="pwPanel"><summary><b>引用资料 · 已挂载 ${draft.refs.filter(Boolean).length}/5</b></summary><div class="pwReferences">${Array.from({length:5},(_,i)=>`<label>引用槽 ${i+1}<select id="pwRef${i}" onchange="qingliProjects.saveDraft('${app}')"><option value="">不选择资料</option>${lib().map(item=>`<option value="${esc(item.id)}" ${draft.refs[i]===item.id?'selected':''}>${esc(labels[item.type]||item.type)}｜${esc(item.title)}</option>`).join('')}</select></label>`).join('')}</div></details>`}
@@ -465,13 +499,33 @@
   }
   function regexPreviewHtml(draft){return `<details class="pwAdvancedFields"><summary>正则样例与匹配测试（可选）</summary><label>测试输入<textarea id="pwRegexTest">${esc(draft.regexTest)}</textarea></label>${button('检查格式并测试匹配','qingliProjects.testRegex()')}<pre id="pwRegexTestResult"></pre></details><div class="pwPreviewTools"><b>卡片预览</b><div class="pwActions">${button('更新预览','qingliProjects.previewRegex()','primary')}<select id="pwPreviewWidth" aria-label="预览宽度" onchange="qingliRegexPreview.resize(document.getElementById('pwRegexPreview'),this.value)"><option value="0">铺满当前宽度</option><option value="390">手机 390px</option><option value="1200">电脑 1200px</option></select>${button('放大查看',"qingliRegexPreview.expand(document.getElementById('pwRegexPreview'))")}</div></div><p id="pwRegexPreviewStatus" role="status">生成后可预览；支持搜索、筛选、多层页面和返回操作。</p><div class="pwPreviewStage"><iframe id="pwRegexPreview" title="正则 HTML 隔离预览" sandbox="allow-scripts"></iframe></div><details class="pwAdvancedFields"><summary>查看选项填入 / 发送效果</summary><p class="pwHint">这里模拟酒馆输入框，预览不会向真实聊天发送消息。</p><textarea id="pwPreviewComposer" readonly placeholder="点击卡片的填入或发送选项后，文字会出现在这里"></textarea><p id="pwPreviewActionStatus" role="status"></p></details>`}
   function specialContext(draft){const items=draft.refs.filter(Boolean).map(id=>lib().find(item=>item.id===id));if(items.some(item=>!item))throw Error('引用资料已删除，请重新选择');return items.map(item=>'【引用｜'+item.title+'】\n'+contextBody(item)).join('\n\n')}
+  function openingSources(draft){
+    const rows=[],seen=new Set();
+    function add(value,title){if(typeof value!=='string'||!trim(value)||seen.has(value))return;seen.add(value);rows.push({id:'greeting-'+rows.length,title:title||'开场 '+(rows.length+1),text:value})}
+    for(const id of draft.refs.filter(Boolean)){
+      const item=lib().find(row=>row.id===id);if(!item)continue;
+      if(item.type==='projectpack'){
+        const data=window.qingliCardData.packageData(item).card.data;
+        if(data.first_mes!==data.extensions?.qingli_opening_menu?.marker)add(data.first_mes,item.title+' · 默认开场');for(const [index,value]of (data.alternate_greetings||[]).entries())add(value,item.title+' · 备用 '+(index+1));
+      }else if(item.type==='greeting'){
+        let data;try{data=JSON.parse(body(item))}catch{}
+        if(data?.schema==='qingli.greetings/v1'){add(data.first_mes,item.title+' · 默认开场');for(const [index,value]of (data.alternate_greetings||[]).entries())add(value,item.title+' · 备用 '+(index+1))}
+        else add(body(item),item.title);
+      }
+    }
+    return rows;
+  }
   function regexPrompt(draft,opening){return [
     opening?'创作可导入酒馆的开场卡片/选项页。只输出完整 HTML 文档，不要介绍、Markdown 代码围栏、JSON 或伪代码。将引用中的开场白全文和所需初始内容直接写进页面；搜索索引、计数、详情与多层路由都要能在本地工作，不要显示 0/0 的空外壳。不能删减或重写要求保留的开场正文。':
       '生成酒馆 regex_scripts 及对应世界书输出格式。严格 JSON，不要 Markdown 或说明。返回 {"schema":"qingli.regex-bundle/v1","regex_scripts":[{"id":"唯一ID","scriptName":"名称","findRegex":"/pattern/flags","replaceString":"完整HTML/CSS/所需本地脚本","trimStrings":[],"placement":[2],"disabled":false,"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"minDepth":null,"maxDepth":null}],"worldbook_entries":[{"comment":"模型输出格式","script_ids":["对应ID"],"content":"精确数据边界、字段顺序、完整样例","keys":[],"constant":true,"enabled":true}],"examples":[{"script_id":"对应ID","text":"真正能匹配的完整数据样例"}]}。',
     specialDesign('regex',draft),
     '多层交互必须完整实现：第一页目录 → 选择详情/下一步 → 保留选择 → 上一层/返回目录 → 确认。导航按钮只切页，不发送；最终发送按钮将所选内容整理为实际文字。页面初始化不得自动发送。不要依赖未提供的 CDN、远端脚本或模型再次填写正文。',
     '容器在电脑端使用可用宽度，禁止将整页限制为手机宽；单列在窄屏，多列在宽屏。不能用固定 280px 高度或裁切遮住内容。',
-    runtime().context(),'【用户需求】\n'+draft.need,'【已选功能与美化标签】\n'+JSON.stringify(draft.greetingTags),
+    'HTML/CSS/JavaScript 语法只用标准 ASCII 引号和标点，不能将属性引号或 CSS content 的引号换成中文弯引号。输出就是要运行的源码，不能插入对页面的 Markdown 说明或“优化建议”。手机控件点击区至少44px；电脑用自适应网格，长标题/按钮可换行。多层详情同样必须支持窄屏，不能只让第一页响应式。',
+    opening?'【酒馆案例结构】开场菜单是独立 HTML 页面，最终由程序放入角色正则 replaceString，first_mes 只放菜单标记，已有开场原文全部保存为 alternate_greetings。目录按钮进入详情/下一层，确认“使用此开场”调用 qingliCardSelectGreeting(index) 或 data-ql-select-greeting="索引"；这与“发送一段用户文字”不同，不能把整篇开场自动当作用户消息发送。需要发送用户选择时仍使用 qingliCardSend。':'',
+    opening?'【正文显示契约】下面的开场条目由程序原文注入，模型只设计各条目的标题、标签、简介和页面结构。全文显示区使用 <div data-ql-greeting="0"></div>（索引从0开始），每个条目必须有一个显示区。复制原文按钮使用 data-ql-copy-greeting="0"。不要转义原文 HTML，不要用 pre/code/textarea 显示正文，不要把 HTML、样式、代码围栏当成可见文字，也不要写“请替换正文”。程序保证复制、导出保留原文，显示区把内嵌 HTML 渲染成面板；真正需要展示代码示例时明确加 data-ql-code-example。读取 window.qingliCardGreetings 获取条目数组，脚本初始化用 DOMContentLoaded 或 qingli:greetings-ready，避免依赖先后顺序。':'',
+    opening?'【开场目录，原文另由程序注入】\n'+JSON.stringify(openingSources(draft).map(({id,title},index)=>({id,title,index}))):'',
+    runtime().context(),'【用户需求】\n'+draft.need,'【已选功能与美化标签】\n'+JSON.stringify(draft.greetingTags),'【各分层具体要求】\n'+JSON.stringify(draft.layerNotes),
     '【需要匹配的数据格式与触发词】\n'+[draft.format,draft.trigger].filter(Boolean).join('\n'),
     '【完整引用资料】\n'+specialContext(draft),'【格式样例】\n'+text(draft.sample)
   ].join('\n\n')}
@@ -482,7 +536,7 @@
     const visible=()=>window.state.currentApp===app&&specialKey(app)===key&&!!q('pwSpecial');
     try{
       const prompt=resume&&window.state.generatorSessions?.[key]?.prompt||[app==='greeting'?'按需求生成可用于酒馆角色卡的开场白，保留 {{char}} / {{user}} 占位符，不代替用户决定行动。只输出完整开场白正文，期望 '+draft.words+' 字，完整性优先。':opening?'只输出完整、独立、静态的开场白卡片 HTML，使用内联样式或 CSS，不使用外部资源、脚本、表单、事件属性。':'生成酒馆 regex_scripts 及与之配套的模型输出格式，严格 JSON，不要 Markdown 围栏。返回 {"schema":"qingli.regex-bundle/v1","regex_scripts":[脚本],"worldbook_entries":[{"comment":"具体功能输出格式","script_ids":["对应脚本ID"],"content":"按需求编写准确的标签、字段、顺序及完整样例","keys":[],"constant":true,"enabled":true}],"examples":[{"script_id":"对应ID","text":"能够实际匹配的完整示例"}]}。每个脚本必须含 id、scriptName、findRegex、replaceString、trimStrings、placement、disabled、markdownOnly、promptOnly、runOnEdit、substituteRegex、minDepth、maxDepth。findRegex 使用 /pattern/flags；HTML 写入 replaceString，匹配捕获使用 $1 等。输出格式说明进入世界书，替换HTML进入正则，两者的标签与捕获字段必须一致。不要引入外部脚本、网络请求、事件处理器或主动执行代码。仅按用户界面要求生成静态 HTML/CSS。',app==='regex'&&!opening?'显示正则用于助手输出，placement 为 [2]，markdownOnly 为 true，promptOnly 为 false。世界书 keys 与给定触发词一致；未设置触发词时使用常驻条目。':'',runtime().context(),'【已选标签】\n'+JSON.stringify(draft.greetingTags),'【待匹配格式与触发】\n'+[draft.format,draft.trigger].filter(Boolean).join('\n'),'【用户需求】\n'+draft.need,'【完整引用资料】\n'+specialContext(draft),app==='regex'?'【格式样例】\n'+draft.sample:''].join('\n\n');
-      const requestPrompt=resume?prompt:app==='regex'?regexPrompt(draft,opening):[greetingCount(draft)>1?prompt.replace('只输出完整开场白正文','按下方多开场 JSON 格式输出完整正文'):prompt,specialDesign(app,draft)].join('\n\n');
+      const requestPrompt=resume?prompt:app==='regex'?regexPrompt(draft,opening):[greetingCount(draft)>1?prompt.replace('只输出完整开场白正文','按下方多开场 JSON 格式输出完整正文'):prompt,specialDesign(app,draft),'【各分层具体要求】\n'+JSON.stringify(draft.layerNotes)].join('\n\n');
       const result=await runtime().run(app,requestPrompt,{resume,sessionKey:key,onProgress:value=>{if(visible()&&q('pwGenStatus'))q('pwGenStatus').textContent=value},onPartial:value=>{draft.output=value;draftFor(app).output=value;if(visible()){if(q('pwGenOutput'))q('pwGenOutput').value=value;window.state.currentOutput=value}}});
       const output=app==='regex'&&result.complete?opening?openingRegexBundle(draft,result.text):normalizeRegexBundle(result.text):result.text;
       draft.output=output;draft.complete=result.complete;
@@ -509,8 +563,15 @@
   function openingRegexBundle(draft,html){
     const marker=draft.marker||=(uid('opening'));
     const token='[QL_OPENING_'+marker+']';
-    const script={id:marker,scriptName:trim(draft.name)||'开场白卡片',findRegex:token.replaceAll('[','\\[').replaceAll(']','\\]'),replaceString:window.qingliRegexPreview.exportHtml(html),trimStrings:[],placement:[2],disabled:false,markdownOnly:true,promptOnly:false,runOnEdit:true,substituteRegex:0,minDepth:null,maxDepth:null};
-    return JSON.stringify({schema:'qingli.regex-bundle/v1',opening_marker:token,regex_scripts:[script],worldbook_entries:[],examples:[{script_id:marker,text:token}]},null,2);
+    const greetings=openingSources(draft);
+    const page=greetings.length?window.qingliRegexPreview.bindGreetings(html,greetings):window.qingliRegexPreview.documentHtml(html);
+    if(greetings.length){
+      const doc=new DOMParser().parseFromString(page,'text/html');
+      const slots=[...doc.querySelectorAll('[data-ql-greeting]')].map(node=>Number(node.getAttribute('data-ql-greeting')));
+      if(slots.length&&greetings.some((_,index)=>!slots.includes(index)))throw Error('开场展示区不完整：已有 '+greetings.length+' 条原文，需要对应每个索引的 data-ql-greeting 展示区。原始结果已保留，可继续编辑');
+    }
+    const script={id:marker,scriptName:trim(draft.name)||'开场白卡片',findRegex:'/^\\s*'+token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$/',replaceString:window.qingliRegexPreview.exportHtml(page),trimStrings:[],placement:[2],disabled:false,markdownOnly:true,promptOnly:false,runOnEdit:true,substituteRegex:0,minDepth:null,maxDepth:null};
+    return JSON.stringify({schema:'qingli.regex-bundle/v1',opening_marker:token,opening_menu:greetings.length>0,opening_greetings:greetings,regex_scripts:[script],worldbook_entries:[],examples:[{script_id:marker,text:token}]},null,2);
   }
   function regexOpening(){return store().drafts.regex?.mode==='opening'}
   function specialKey(app){return app==='regex'&&regexOpening()?'regex:opening':app}
@@ -521,7 +582,7 @@
     root.mode=mode;const next=draftFor('regex');
     // Both views work on the same brief and references, while keeping their own
     // generated code, test samples, archive IDs and resumable sessions.
-    for(const key of ['need','name','refs','greetingTags'])next[key]=clone(previous[key]);
+    for(const key of ['need','name','refs','greetingTags','layerNotes'])next[key]=clone(previous[key]);
     window.state.currentOutput=next.output||'';window.state.currentPrompt=window.state.generatorSessions?.[specialKey('regex')]?.prompt||'';
     const h=store().handoff;if(h?.targetApp==='regex'){const task=project(h.projectId)?.tasks.find(row=>row.id===h.taskId);if(task)task.regexMode=mode}
     renderSpecial('regex');insertClear('regex');captureCurrentDraft();save();
@@ -550,14 +611,14 @@
     const pending=batches.filter(batch=>Object.keys(batch).length),budget={limit:policy.tagMax,used:0};
     const failed=[];matchingSpecial=true;control.disabled=true;
     try{
-      const input=[draft.need,draft.trigger,draft.format,specialContext(draft)].filter(Boolean).join('\n\n');
+      const input=[draft.need,draft.trigger,draft.format,'【用户已写分层要求，不得覆盖】\n'+JSON.stringify(draft.layerNotes),specialContext(draft)].filter(Boolean).join('\n\n');
       const withFormat=app==='regex'&&!regexOpening();let formatFilled=!withFormat;
       async function matchBatch(batch){
         status.textContent='正在匹配 · 最多 '+budget.limit+' 次';
         const schema=withFormat?'只返回 JSON {"tags":{"候选分层":["候选标签"]},"trigger":"世界书逗号分隔触发词，常驻则空字符串","format":"每个面板独立的边界、字段顺序、空值写法和完整样例"}。同时完成标签选择和具体格式设计，不要省略 format。'
           :app==='greeting'?'只返回 JSON {"tags":{"候选分层":["候选标签"]},"greeting_count":开场数量}。数量范围 1–6；用户明确要求多个场景时按需求设置，否则保留 '+greetingCount(draft)+'。标签需对应当前事件、人物关系、视角、风格、回应钩子与设定边界，不要把每种类型都选上。'
           :'只返回 JSON 对象，键必须与候选分层一致，值必须是候选标签数组。';
-        const raw=runtime().parse(await runtime().request('理解创作需求及引用资料，从每个分层挑选相关标签，无相关标签可填空数组。'+schema+'\n'+input+'\n【候选】'+JSON.stringify(batch),{requestBudget:budget}));
+        const raw=runtime().parse(await runtime().request('理解创作需求及引用资料，从每个分层挑选相关标签，无相关标签可填空数组。'+schema+' 同一 JSON 另加 notes 对象，键为本批分层名称，值为30–100字的该层具体要求。补充必须直接描述此页的实际内容和行为，不要通用模板，不与其他层重复；用户已填写的要求原样保留。无关功能返回空标签和空补充，不要把所有功能堆入页面。\n'+input+'\n【候选】'+JSON.stringify(batch),{requestBudget:budget}));
         const result=withFormat?raw.tags:raw.tags||raw;
         if(Object.entries(batch).some(([key,values])=>!Array.isArray(result?.[key])||result[key].some(tag=>!values.includes(tag))))throw Error('标签分层返回不完整');
         if(withFormat&&(typeof raw.trigger!=='string'||typeof raw.format!=='string'||!trim(raw.format)))throw Error('接口未返回完整格式，已有设置已保留');
@@ -566,6 +627,8 @@
           const chosen=result[section.dataset.tagLayer];
           if(!chosen)continue;
           for(const tag of section.querySelectorAll('.tag'))tag.classList.toggle('on',chosen.includes(tag.dataset.value));
+          const note=section.querySelector('[data-special-note]'),key=section.dataset.tagLayer;
+          if(note&&raw.notes&&typeof raw.notes[key]==='string'&&!trim(note.value))note.value=raw.notes[key];
         }
         if(withFormat&&!formatFilled){q('pwRegexTrigger').value=raw.trigger;q('pwRegexFormat').value=raw.format;formatFilled=true;}
         if(app==='greeting'&&Number.isInteger(raw.greeting_count)&&raw.greeting_count>=1&&raw.greeting_count<=6)q('pwGreetingCount').value=String(raw.greeting_count);
@@ -653,6 +716,9 @@
     const draft=saveDraft(app);if(!trim(draft.output))throw Error('请先生成或填写结果');if(runtime().busy)throw Error('请等待生成完成');const partial=window.state.generatorSessions?.[specialKey(app)]?.complete===false;if(partial&&app==='regex')throw Error('正则尚未完整，任务草稿已保留，可继续生成；也可返回项目稍后继续');
     if(app==='regex'&&regexOpening()&&window.qingliRegexPreview.isHtml(draft.output)){
       draft.output=openingRegexBundle(draft,draft.output);q('pwGenOutput').value=draft.output;window.state.currentOutput=draft.output;save();
+    }else if(app==='regex'){
+      const cleaned=normalizeRegexBundle(draft.output);
+      if(cleaned!==draft.output){draft.output=cleaned;q('pwGenOutput').value=cleaned;window.state.currentOutput=cleaned;save()}
     }
     const h=store().handoff,output=draft.output,name=trim(draft.name);
     if(app==='regex')await checkRegex(output);

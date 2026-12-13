@@ -3,14 +3,26 @@
   const text=value=>String(value??''),trim=value=>text(value).trim();
   function htmlSource(value){
     const source=trim(value);
-    const fences=[...source.matchAll(/```(?:html|htm)\s*\n?([\s\S]*?)```/gi)];
-    if(fences.length)return fences.map(match=>match[1]).join('\n').trim();
-    const start=source.search(/<!doctype\s+html|<html\b|<head\b|<style\b|<body\b|<(?:main|section|article|div|details)\b/i);
+    // Parse the document boundary, not every ```html anywhere in the response.
+    // A page can contain literal fences in its scripts and source greetings.
+    const tokens=/<!--[\s\S]*?-->|<(script|style|textarea|title)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<!doctype\b[^>]*>|<\/?[a-z][\w:-]*\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+    let start=-1;
+    for(const match of source.matchAll(tokens)){
+      if(start<0&&/^<!doctype\s+html|^<html\b/i.test(match[0]))start=match.index;
+      if(start>=0&&/^<\/html\s*>/i.test(match[0]))return source.slice(start,match.index+match[0].length).trim();
+    }
+    if(start>=0)return source.slice(start).replace(/\n\s*`{3,}\s*$/,'').trim();
+    // Fragment-only answers have one outer fence; take its last closing line so
+    // inner fenced examples do not cut off the rest of the interface.
+    const opening=/(?:^|\n)[ \t]*(`{3,})(?:html|htm)?[ \t]*(?:\n|(?=<))/i.exec(source);
+    if(opening){
+      const contentStart=opening.index+opening[0].length,tail=source.slice(contentStart);
+      const closes=[...tail.matchAll(/(?:^|\n)[ \t]*(`{3,})[ \t]*(?=\n|$)/g)].filter(match=>match[1].length>=opening[1].length);
+      if(closes.length)return tail.slice(0,closes.at(-1).index).trim();
+    }
+    start=source.search(/<head\b|<style\b|<body\b|<(?:main|section|article|div|details)\b/i);
     if(start<0)throw Error('没有识别到 HTML 页面，请检查结果是否完整');
-    let html=source.slice(start).replace(/```\s*$/,'').trim();
-    const end=html.search(/<\/html\s*>/i);
-    if(end>=0)html=html.slice(0,end)+html.slice(end).match(/^<\/html\s*>/i)[0];
-    return html;
+    return source.slice(start).replace(/```\s*$/,'').trim();
   }
   function isHtml(value){return !/^[\[{]/.test(trim(value))&&/<!doctype\s+html|<(?:html|style|body|main|section|article|div|details)\b/i.test(value)}
   function cardActions(){
@@ -39,14 +51,85 @@
       }
       throw Error('未连接到酒馆输入框，请在酒馆中启用角色卡的 HTML 渲染/酒馆助手后使用');
     };
+    window.qingliCardSelectGreeting=async function(index){
+      const greeting=window.qingliCardGreetings?.[Number(index)];if(!greeting)throw Error('开场条目不存在');
+      if(window.__qingliPreviewAction)return window.__qingliPreviewAction(greeting.text,'greeting');
+      if(!active&&!navigator.userActivation?.isActive)throw Error('请点击开场选项后再切换');
+      if(!Number.isInteger(greeting.swipe))throw Error('这份卡片尚未绑定备用开场，请从项目组合包重新导出');
+      for(const host of [...new Set([window,window.parent,window.top])])try{
+        if(typeof host.setChatMessages==='function'){await host.setChatMessages([{message_id:0,swipe_id:greeting.swipe}]);return}
+      }catch(error){if(error.name!=='SecurityError')throw error}
+      throw Error('请启用与案例相同的酒馆助手，才能切换到备用开场；可使用填入或发送选项');
+    };
     document.addEventListener('click',event=>{
-      const target=event.target.closest('[data-ql-send],[data-ql-fill]');if(!target)return;
+      const target=event.target.closest('[data-ql-send],[data-ql-fill],[data-ql-select-greeting]');if(!target)return;
+      if(target.hasAttribute('data-ql-select-greeting')){window.qingliCardSelectGreeting(target.getAttribute('data-ql-select-greeting')).catch(error=>window.alert(error.message));return}
       const mode=target.hasAttribute('data-ql-fill')?'fill':'send',message=target.getAttribute(mode==='fill'?'data-ql-fill':'data-ql-send');
       window.qingliCardSend(message,mode).catch(error=>{let status=document.getElementById('qingli-card-action-status');if(!status){status=document.createElement('p');status.id='qingli-card-action-status';status.setAttribute('role','status');target.after(status)}status.textContent=error.message});
     });
   }
+  function sourceRuntime(rows){
+    window.qingliCardGreetings=rows;
+    const sanitize=doc=>{
+      doc.querySelectorAll('script,iframe,object,embed,base,link,meta,form').forEach(node=>node.remove());
+      for(const node of doc.querySelectorAll('*'))for(const attr of [...node.attributes])if(/^on/i.test(attr.name)||['srcdoc','formaction'].includes(attr.name)||/^(?:javascript|vbscript):/i.test(attr.value))node.removeAttribute(attr.name);
+      return doc;
+    };
+    function display(target,source){
+      // Original text remains untouched in rows for copy/send/card export.
+      // Render the display separately so markup is not escaped into a code box.
+      const content=source.trim().replace(/^```(?:html|htm)?[ \t]*\r?\n?/i,'').replace(/\r?\n?```[ \t]*$/,'');
+      const fragment=sanitize(new DOMParser().parseFromString(content,'text/html'));
+      const root=document.createElement('div');root.className='ql-original-greeting';
+      const surface=root.attachShadow({mode:'open'}),base=document.createElement('style');
+      base.textContent=':host{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;overflow-x:auto}*{box-sizing:border-box}div,section,article,details,img,video,svg{max-width:100%}pre,table{max-width:100%;overflow:auto}p{white-space:pre-wrap;line-height:1.8}';surface.append(base);
+      for(const style of fragment.head.querySelectorAll('style'))surface.append(style.cloneNode(true));
+      surface.append(...fragment.body.childNodes);target.replaceChildren(root);
+      if(!/<[a-z][\w-]*(?:\s|>)/i.test(source)){
+        surface.replaceChildren(base);
+        for(const paragraph of source.split(/\n\s*\n/)){const p=document.createElement('p');p.textContent=paragraph;surface.append(p)}
+      }
+    }
+    function populate(){
+      for(const target of document.querySelectorAll('[data-ql-greeting]')){
+        const row=rows[Number(target.getAttribute('data-ql-greeting'))];if(!row)continue;
+        display(target,row.text);
+      }
+      for(const target of document.querySelectorAll('[data-ql-copy-greeting],[data-ql-send-greeting],[data-ql-fill-greeting]')){
+        const attribute=['data-ql-copy-greeting','data-ql-send-greeting','data-ql-fill-greeting'].find(key=>target.hasAttribute(key)),row=rows[Number(target.getAttribute(attribute))];if(!row)continue;
+        if(attribute==='data-ql-send-greeting')target.setAttribute('data-ql-send',row.text);
+        else if(attribute==='data-ql-fill-greeting')target.setAttribute('data-ql-fill',row.text);
+      }
+      document.dispatchEvent(new CustomEvent('qingli:greetings-ready',{detail:{count:rows.length}}));
+    }
+    document.addEventListener('click',event=>{
+      const button=event.target.closest('[data-ql-copy-greeting]'),row=button&&rows[Number(button.getAttribute('data-ql-copy-greeting'))];
+      if(row)navigator.clipboard?.writeText(row.text);
+    });
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',populate,{once:true});else populate();
+  }
+  function bindGreetings(value,rows){
+    const doc=new DOMParser().parseFromString(documentHtml(value),'text/html');doc.getElementById('qingli-card-greetings')?.remove();
+    const script=doc.createElement('script');script.id='qingli-card-greetings';
+    // Source text is data, not regex replacement syntax ($1, $& or $`).
+    script.textContent='('+sourceRuntime.toString()+')('+JSON.stringify(rows).replace(/</g,'\\u003c').replace(/\$/g,'\\u0024').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+');';doc.head.prepend(script);
+    return '<!doctype html>\n'+doc.documentElement.outerHTML;
+  }
+  function repairEscapedHtml(doc){
+    for(const node of doc.querySelectorAll('pre,code,textarea')){
+      if(node.closest('[data-ql-code-example]')||node.matches('[data-ql-code-example]'))continue;
+      const source=node.tagName==='TEXTAREA'?node.value:node.textContent;
+      if(!/^\s*(?:```(?:html)?\s*)?<(?:!doctype|html|style|div|section|article|details|table)\b/i.test(source))continue;
+      const parsed=new DOMParser().parseFromString(htmlSource(source),'text/html');
+      parsed.querySelectorAll('script,iframe,object,embed,base,meta,link').forEach(el=>el.remove());
+      for(const child of parsed.querySelectorAll('*'))for(const attr of [...child.attributes])if(/^on/i.test(attr.name))child.removeAttribute(attr.name);
+      const rendered=doc.createElement('div');rendered.className='ql-original-greeting';
+      for(const style of parsed.head.querySelectorAll('style'))rendered.append(style.cloneNode(true));rendered.append(...parsed.body.childNodes);node.replaceWith(rendered);
+    }
+  }
   function documentHtml(value){
     const doc=new DOMParser().parseFromString(htmlSource(value),'text/html');
+    repairEscapedHtml(doc);
     doc.querySelectorAll('base,meta[http-equiv="Content-Security-Policy"],meta[http-equiv="refresh"]').forEach(node=>node.remove());
     if(!doc.head.querySelector('meta[name=viewport]')){const viewport=doc.createElement('meta');viewport.name='viewport';viewport.content='width=device-width, initial-scale=1';doc.head.append(viewport)}
     // The exported page and preview use the same responsive root, without changing
@@ -118,7 +201,7 @@
       else if(type==='action'&&typeof event.data.text==='string'){
         const field=document.getElementById('pwPreviewComposer'),status=document.getElementById('pwPreviewActionStatus');
         if(field)field.value=event.data.text;
-        if(status)status.textContent=event.data.mode==='fill'?'已模拟填入输入框，未发送':'已模拟发送：'+event.data.text;
+        if(status)status.textContent=event.data.mode==='greeting'?'已模拟切换到所选开场':event.data.mode==='fill'?'已模拟填入输入框，未发送':'已模拟发送：'+event.data.text;
       }else if(type==='copy'&&typeof event.data.text==='string'){
         try{await navigator.clipboard.writeText(event.data.text);window.toast?.('已复制卡片正文')}
         catch{const input=document.createElement('textarea');input.value=event.data.text;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();document.execCommand('copy');input.remove();window.toast?.('已复制卡片正文')}
@@ -132,5 +215,5 @@
     const header=document.createElement('header'),title=document.createElement('b'),close=document.createElement('button'),main=document.createElement('main'),preview=document.createElement('iframe'),status=document.createElement('p');
     title.textContent='卡片完整预览';close.type='button';close.className='pwButton';close.textContent='关闭';close.onclick=()=>dialog.close();preview.title='卡片完整预览';header.append(title,close);main.append(preview,status);dialog.append(header,main);document.body.append(dialog);dialog.addEventListener('close',()=>{frames.delete(preview);dialog.remove()},{once:true});dialog.showModal();show(preview,record.html,status);
   }
-  window.qingliRegexPreview={htmlSource,isHtml,documentHtml,exportHtml,show,resize,expand};
+  window.qingliRegexPreview={htmlSource,isHtml,documentHtml,exportHtml,show,resize,expand,bindGreetings};
 })();
