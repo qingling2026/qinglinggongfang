@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<script src="../storage.js?v=8.9.10"></script>
+<script src="../storage.js?v=8.9.11"></script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#bfe3ff" />
@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
-<link rel="stylesheet" href="./styles.css?v=8.9.10" />
-<link rel="stylesheet" href="./announcement.css?v=8.9.10" />
+<link rel="stylesheet" href="./styles.css?v=8.9.11" />
+<link rel="stylesheet" href="./announcement.css?v=8.9.11" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -18465,7 +18465,9 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     const s=state?.settings||{};if(!s.apiBase||!s.apiKey||!s.model)throw new Error('API、Key 或模型未配置');
     const endpointList=endpoints(s.apiBase);if(!endpointList.length)throw new Error('API Base 地址格式不正确。请填写完整的 http:// 或 https:// 地址，例如：https://api.example.com/v1');if(opts?.singleRequest)endpointList.splice(1);
     const wantsJson=/严格\s*JSON|合法\s*JSON|只输出\s*JSON|JSON\s*格式/i.test(String(prompt||''));
-    const preset=opts?.writingRules?window.qingliGeneratorRuntime?.presetText():'';
+    const presetReader=window.qingliGeneratorRuntime?.presetText;
+    const configuredPreset=s.tavernWritingPreset;
+    const preset=opts?.writingRules?(typeof presetReader==='function'?presetReader():configuredPreset?.enabled!==false&&Array.isArray(configuredPreset?.prompts)?configuredPreset.prompts.filter(row=>row&&typeof row.content==='string').map(row=>'【'+(row.name||'写作预设')+'】\n'+row.content).join('\n\n'):''):'';
     const requestPrompt=preset?['【酒馆写作预设】',preset,'【当前任务】','先读取写作预设。当前任务规定的输出结构、字段、格式和边界优先，预设只用于相容的内容与风格。',prompt].join('\n\n'):prompt;
     let lastErr=null;
     const maxAttempts=opts?.singleRequest?1:Math.max(1,Math.min(4,Number.isFinite(Number(opts?.retries))?Number(opts.retries)+1:4));
@@ -19035,7 +19037,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   async function prepareGeneratorFromAssistant(app,brief){
     const layered=['world','user','character','npc','ensemble','story','integrated'].includes(app);if(!layered)return {matchedTags:0,customFields:0,totalCustomFields:0};
     clearGeneratorLayers();
-    // 助理与手动生成共用同一个最终标签匹配器：最多七批、并发三批。
+    // 助理与手动生成共用设置中的请求预算，最多并发三批。
     // 不再先写本地模板式补充，避免“看似填满但与需求无关”。
     const matcher=window.autoPickTags;
     if(typeof matcher!=='function')throw new Error('当前生成器的 AI 标签匹配入口没有加载完成');
@@ -20507,7 +20509,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     matching=true;const requestBudget={limit:requestLimit,used:0};let apiCalls=0,localSections=0,completed=0,nextBatch=0;
     const runBatch=async()=>{while(nextBatch<batches.length){const index=nextBatch++,batch=batches[index];try{const raw=await api(promptFor(app,batch,source),{temperature:.15,timeout:60000,retries:0,singleRequest:true,requestBudget}),data=parse(typeof raw==='string'?raw:(raw&&raw.choices&&raw.choices[0]&&raw.choices[0].message&&raw.choices[0].message.content)||raw&&raw.content||raw&&raw.text||'');batch.forEach(section=>apply(section,data&&data.tags&&data.tags[section.id],source,data&&data.customs&&data.customs[section.id]));apiCalls++;}catch(error){console.error('[标签批次] '+(index+1)+' 匹配失败，不追加请求',error);batch.forEach(section=>apply(section,[],source,''));localSections+=batch.length;}finally{completed++;if(button)button.textContent='AI 匹配 '+completed+'/'+batches.length;}}};
     try{await Promise.all(Array.from({length:Math.min(3,batches.length)},()=>runBatch()));typeof saveState==='function'&&saveState();notify('本轮请求 '+requestBudget.used+'/'+requestLimit+' 次；完成 '+apiCalls+'/'+batches.length+' 批标签匹配与分层补充。'+(localSections?'部分批次接口异常，已使用本地补齐，未追加调用。':'匹配完成。'));}
-    finally{matching=false;window.qingliLastTagMatch={app,requests:requestBudget.used,batches:batches.length,completed,successfulBatches:apiCalls,localSections,limit:requestLimit};if(button){button.disabled=false;button.textContent=old||'🤖 AI智能一键匹配标签';button.dataset.aiRequestCount=String(requestBudget.used);button.title='本轮实际请求 '+requestBudget.used+'/'+requestLimit+' 次'}}
+    finally{matching=false;window.qingliLastTagMatch={app,requests:requestBudget.used,batches:batches.length,completed,successfulBatches:apiCalls,localSections,limit:requestLimit};if(button){button.disabled=false;button.textContent=old||'🤖 AI智能一键匹配标签';button.dataset.aiRequestCount=String(requestBudget.used);button.title='本轮实际请求 '+requestBudget.used+'/'+requestLimit+' 次'}window.qingliGeneratorRuntime?.refreshMatchingControls?.(app)}
   }
   window.autoPickTags=oneCallMatch;try{autoPickTags=oneCallMatch}catch(e){}window.qingliSingleCallTagMatchV150=oneCallMatch;
   if(window.qingliV86)window.qingliV86.stableAutoPick=oneCallMatch;
@@ -21541,17 +21543,17 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   measure();setTimeout(measure,120);window.qingliMeasureViewportShell=measure;
 })();
 </script>
-<script src="library-search.js?v=8.9.10"></script>
-<script src="tavern-export.js?v=8.9.10"></script>
-<script src="card-data.js?v=8.9.10"></script>
-<script src="project-state.js?v=8.9.10"></script>
-<script src="style-workspace.js?v=8.9.10"></script>
-<script src="text-response.js?v=8.9.10"></script>
-<script src="card-library.js?v=8.9.10"></script>
-<script src="generator-runtime.js?v=8.9.10"></script>
-<script src="project-workbench.js?v=8.9.10"></script>
-<script src="tutorials.js?v=8.9.10"></script>
-<script src="assistant-guide.js?v=8.9.10"></script>
-<script src="../bridge.js?v=8.9.10"></script>
+<script src="library-search.js?v=8.9.11"></script>
+<script src="tavern-export.js?v=8.9.11"></script>
+<script src="card-data.js?v=8.9.11"></script>
+<script src="project-state.js?v=8.9.11"></script>
+<script src="style-workspace.js?v=8.9.11"></script>
+<script src="text-response.js?v=8.9.11"></script>
+<script src="card-library.js?v=8.9.11"></script>
+<script src="generator-runtime.js?v=8.9.11"></script>
+<script src="project-workbench.js?v=8.9.11"></script>
+<script src="tutorials.js?v=8.9.11"></script>
+<script src="assistant-guide.js?v=8.9.11"></script>
+<script src="../bridge.js?v=8.9.11"></script>
 </body>
 </html>

@@ -173,6 +173,7 @@
   function clearSpecialOutput(){
     const app=window.state.currentApp;
     if(!['greeting','regex'].includes(app))return;
+    if(runtime().busy)return notify('请等待本次生成结束再清空结果');
     const draft=saveDraft(app,false),key=specialKey(app);
     draft.output='';draft.complete=true;delete window.state.generatorSessions?.[key];
     window.state.currentOutput='';
@@ -181,6 +182,7 @@
   }
   function clearCurrentResult(){
     const app=window.state.currentApp;if(!targets.includes(app))return;
+    if(runtime().busy)return notify('请等待本次生成结束再清空结果');
     if(['greeting','regex'].includes(app))return clearSpecialOutput();
     if(app==='htmlgen')return window.clearHtmlGenPreview?.();
     if(app==='stylegen')return window.clearStyleMainResult();
@@ -211,14 +213,17 @@
   async function attachSaved(item,h){
     const p=project(h.projectId),task=p?.tasks.find(t=>t.id===h.taskId);if(!p||!task)throw Error('原项目或任务已不存在，结果保留在资料库');
     item.projectOriginalTitle||=item.title;item.title=materialTitle(p,item.type,item.projectOriginalTitle);item.projectId=p.id;item.projectTaskId=task.id;item.updatedAt=now();await persist(item);
-    if(!p.materialIds.includes(item.id))p.materialIds.push(item.id);task.status='done';task.resultIds=[...new Set([...(task.resultIds||[]),item.id])];task.completedAt=now();h.savedId=item.id;h.savedBody=body(item);p.updatedAt=now();save();await window.qingliProjectStore.flush();
+    if(!p.materialIds.includes(item.id))p.materialIds.push(item.id);task.status=item.generationStatus==='partial'?'active':'done';task.resultIds=[...new Set([...(task.resultIds||[]),item.id])];if(task.status==='done')task.completedAt=now();else delete task.completedAt;h.savedId=item.id;h.savedBody=body(item);p.updatedAt=now();save();await window.qingliProjectStore.flush();
   }
   async function saveBack(){
-    const h=store().handoff;if(!h)return notify('当前没有项目任务');if(runtime().busy)return notify('请等待生成完成后保存');
+    const h=store().handoff;if(!h)return notify('当前没有项目任务');if(runtime().busy||savingProjectResult)return notify('请等待当前生成或保存完成');
     try{
-      const incomplete=window.state.generatorSessions?.[specialKey(h.targetApp)];if(incomplete?.complete===false)throw Error('正文尚未完整，请先继续生成，已有内容已保留');
+      const incomplete=window.state.generatorSessions?.[specialKey(h.targetApp)];
+      if(h.targetApp==='regex'&&incomplete?.complete===false){
+        captureCurrentDraft();save();await window.qingliProjectStore.flush();store().activeId=h.projectId;window.openApp('creation');notify('正则未完整，已保存任务草稿；重新进入任务可继续，不会导出无效正则');return;
+      }
       const item=await saveResult(h.targetApp);
-      if(!item||h.savedId!==item.id)throw Error('没有收到保存回执，请确认已有生成结果');store().activeId=h.projectId;window.openApp('creation');
+      if(!item||h.savedId!==item.id)throw Error('没有收到保存回执，请确认已有生成结果');store().activeId=h.projectId;window.openApp('creation');if(item.generationStatus==='partial')notify('已保存已有正文并返回项目，任务保留待继续状态');
     }catch(error){notify(error.message)}
   }
   function returnProject(){const h=store().handoff;if(h)store().activeId=h.projectId;window.openApp('creation')}
@@ -317,17 +322,36 @@
     '重生复仇流':['重生醒来','旧宅归来','仇人初见','暗中布局','婚宴反击','证据收集','盟友结成','前世真相','身份反转','诱敌深入','复仇临界','新生选择']
   };
   const GREETING_TAGS=Object.fromEntries(Object.entries(GREETING_SEEDS).map(([genre,seeds])=>[genre,[...seeds,...['第一视角','第三视角','轻快语气','克制语气','甜宠互动','强情绪','生活细节','动作先行','对白推动','环境烘托','悬念留白','反差感','慢热推进','快速入戏','角色主动','用户可回应','不替用户行动','保留选择权','关系张力','情绪转折','触发冲突','即时回应','微表情','肢体距离','声音变化','气味细节','温度变化','道具互动','空间位置','时间压力','内心独白','言外之意','称呼变化','试探底线','主动靠近','突然退开','意外打断','未说完的话','轻微尴尬','自然幽默','可爱反应','脆弱瞬间','坚定表态','误会铺垫','秘密暗示','关键线索','角色目标','当前场景','天气氛围','光影描写','声音氛围','触感描写','食物细节','服饰细节','日常习惯','特殊能力','身份差异','阵营冲突','道德选择','后续钩子','开场即事件','先声夺人','短句节奏','长句沉浸','段落紧凑','留白呼吸','不写总结','不写旁白解释','不输出标题','不输出括号说明','保留世界观','遵循角色设定','不违背已知事实','可继续对话','结尾留回应口','温柔关照','危险预感','意外惊喜','关系升温','关系降温','秘密交换','目标明确','动机清晰','场景可视化','动作不重复','情绪不模板','语言有个性','互动有反馈','细节有变化','开场完整','篇幅适中','避免陈词滥调','避免油腻表达','避免强行暧昧','避免替用户说话','适合酒馆卡片']].slice(0,96)]));
+  // Distinct narrative decisions from real card structures; each layer has a purpose.
+  // Existing genre selections remain in saved drafts and continue to enter the prompt.
+  const GREETING_DIMENSIONS={
+    '题材与场景':['日常生活','古风仙侠','西方奇幻','科幻星际','悬疑推理','规则怪谈','无限流','冒险求生','经营养成','校园职场','自定义世界'],
+    '开场结构':['事件现场','初次相遇','旧人重逢','任务委托','危机切入','日常小事','悬念开门','多路线入口','世界导览','角色选择页'],
+    '人物关系':['陌生人试探','已有羁绊','同伴协作','师徒前辈','雇佣委托','阵营对立','暧昧未明','明确恋人','群像登场','保留用户身份'],
+    '叙事视角':['第三人称限知','角色第一人称','用户第二人称称呼','单场景单视角','不写用户内心','不代写用户对白'],
+    '节奏与情绪':['快速入戏','轻松可爱','克制自然','紧张悬疑','温暖日常','针锋相对','慢热铺陈','自然幽默','避免油腻煽情'],
+    '场景与动作':['具体地点与时间','生活道具互动','微表情','有目的的动作','环境影响行动','清晰空间位置','对白推进','不堆砌感官'],
+    '剧情钩子':['当下可回应的问题','尚未完成的行动','冲突即将发生','可调查线索','可接受的委托','多选项但不代选','角色有独立目标','承接已有剧情'],
+    '输出与排版':['纯正文开场','正文加状态标签','多段自然分行','独立备用开场','只读世界导览','可折叠说明','不输出创作说明','不用空泛总结'],
+    '设定与边界':['遵守世界书','保持人设口吻','不虚构既有关系','保留 {{char}} 与 {{user}}','只写当前场景','不替用户行动','不泄露幕后规则','与正则格式一致']
+  };
+  const REGEX_DIMENSIONS={
+    '功能面板':['角色状态','时间与地点','任务与委托','背包与物品','关系与好感','势力与成员','资源与经营','规则与线索','多面板组合'],
+    '消息数据结构':['具名标签包裹','逐字段标签','固定分隔符字段','多行正文捕获','列表字段','允许空字段','精确捕获顺序','兼容换行与空白'],
+    '显示与触发':['每轮助手消息','独立开场标记','按关键词触发世界书','常驻输出规则','原生折叠面板','窄屏纵排','宽屏分栏','保留原消息正文']
+  };
   function draftFor(app){
     const root=store().drafts[app]||={};
     const draft=app==='regex'&&root.mode==='opening'?(root.opening||={}):root;
     draft.refs||=Array(5).fill('');
     draft.words??=800;
+    draft.count??=1;
     draft.greetingTags||={};
     return draft;
   }
   function saveDraft(app,persistDraft=true){
     const draft=draftFor(app);
-    for(const [key,id]of Object.entries({need:'pwGenNeed',name:'pwGenName',output:'pwGenOutput',sample:'pwRegexSample',regexTest:'pwRegexTest',words:'pwGreetingWords',trigger:'pwRegexTrigger',format:'pwRegexFormat'}))if(q(id))draft[key]=q(id).value;
+    for(const [key,id]of Object.entries({need:'pwGenNeed',name:'pwGenName',output:'pwGenOutput',sample:'pwRegexSample',regexTest:'pwRegexTest',words:'pwGreetingWords',count:'pwGreetingCount',trigger:'pwRegexTrigger',format:'pwRegexFormat'}))if(q(id))draft[key]=q(id).value;
     draft.refs=Array.from({length:5},(_,i)=>q('pwRef'+i)?.value||'');
     for(const layer of document.querySelectorAll('#pwSpecial [data-tag-layer]')){
       draft.greetingTags[layer.dataset.tagLayer]=[...layer.querySelectorAll('.tag.on')].map(node=>node.dataset.value);
@@ -335,12 +359,17 @@
     if(persistDraft)save();
     return draft;
   }
-  function specialLayers(app){return app==='greeting'?GREETING_TAGS:(window.qingliHtmlBeautyTags?.groups||window.HGTAGS?.beauty||{})}
+  function specialLayers(app){
+    const base=app==='greeting'?GREETING_DIMENSIONS:{...REGEX_DIMENSIONS,...(window.qingliHtmlBeautyTags?.groups||window.HGTAGS?.beauty||{})};
+    const saved=draftFor(app).greetingTags,preferences=store().specialTagPreferences?.[app]||{};
+    return {...base,...Object.fromEntries(Object.keys({...saved,...preferences}).filter(key=>!base[key]&&GREETING_TAGS[key]&&(saved[key]?.length||preferences[key]?.added?.length||preferences[key]?.removed?.length)).map(key=>[key,GREETING_TAGS[key]]))};
+  }
   function tagOptions(app,layer){
     const config=store().specialTagPreferences?.[app]?.[layer];
     return [...new Set([...(specialLayers(app)[layer]||[]),...(config?.added||[])])].filter(tag=>!config?.removed?.includes(tag));
   }
   function changeSpecialTag(app,button,remove){
+    if(runtime().busy||matchingSpecial)return notify('请等待当前生成或匹配完成');
     const layer=button.closest('[data-tag-layer]'),key=layer.dataset.tagLayer;
     const value=trim(layer.querySelector(remove?'select':'input').value);
     if(!value)return notify('请选择或填写标签');
@@ -354,34 +383,77 @@
     if(section)section.open=true;
   }
   function specialTagPanel(app,draft,policy){
-    return `<section class="pwTagSection"><b>${app==='greeting'?'开场白分层标签':'美化分层标签'}</b><div class="pwActions"><button id="pwMatchTags" class="pwButton" type="button" onclick="qingliProjects.matchSpecialTags('${app}')">AI 智能匹配标签 · 最多 ${policy.tagMax} 次</button></div><p id="pwMatchStatus" role="status"></p>${Object.keys(specialLayers(app)).map(key=>{
+    return `<section class="pwTagSection"><b>${app==='greeting'?'开场白分层标签':'功能与美化分层标签'}</b><div class="pwActions"><button id="pwMatchTags" class="pwButton" type="button" onclick="qingliProjects.matchSpecialTags('${app}')">AI 智能匹配标签 · ${policy.tagMin}–${policy.tagMax} 次</button></div><p id="pwMatchStatus" role="status"></p>${Object.keys(specialLayers(app)).map(key=>{
       const options=tagOptions(app,key),name=app==='greeting'?key:window.qingliHtmlBeautyTags.titles[key]||key;
       return `<details data-tag-layer="${esc(key)}"><summary>${esc(name)}</summary><div class="tags">${options.map(tag=>`<button type="button" class="tag ${draft.greetingTags[key]?.includes(tag)?'on':''}" data-value="${esc(tag)}" onclick="this.classList.toggle('on');qingliProjects.saveDraft('${app}')">${esc(tag)}</button>`).join('')}</div>${app==='greeting'? `<div class="pwActions"><input aria-label="自定义标签" placeholder="输入新标签" maxlength="60"><button class="pwButton" type="button" onclick="qingliProjects.changeSpecialTag('${app}',this,false)">添加标签</button><select aria-label="要删除的标签"><option value="">选择标签</option>${options.map(tag=>`<option>${esc(tag)}</option>`).join('')}</select><button class="pwButton" type="button" onclick="qingliProjects.changeSpecialTag('${app}',this,true)">删除标签</button></div>`:''}</details>`;
     }).join('')}</section>`;
   }
   function referencePicker(app){const draft=draftFor(app);return `<details class="pwPanel"><summary><b>引用资料 · 已挂载 ${draft.refs.filter(Boolean).length}/5</b></summary><div class="pwReferences">${Array.from({length:5},(_,i)=>`<label>引用槽 ${i+1}<select id="pwRef${i}" onchange="qingliProjects.saveDraft('${app}')"><option value="">不选择资料</option>${lib().map(item=>`<option value="${esc(item.id)}" ${draft.refs[i]===item.id?'selected':''}>${esc(labels[item.type]||item.type)}｜${esc(item.title)}</option>`).join('')}</select></label>`).join('')}</div></details>`}
+  function greetingCount(draft){return Math.max(1,Math.min(6,Math.floor(Number(draft.count)||1)))}
+  function specialDesign(app,draft){
+    if(app==='greeting')return [
+      '先从需求与资料确定本次开场的地点、当下事件、人物关系、角色动机和用户可回应的切入口，再写正文；这段分析不出现在结果中。',
+      '开场不是世界书摘要。用一个具体场景让角色带着自己的目标登场，保留用户行动、对白和选择权，语言与动作服从人设，避免重复的寒暄、暧昧动作或万能开头。',
+      '有引用角色卡时，沿用其中的专名、人称、世界规则及已有关系；借鉴结构而不照搬原文。需求为多个开场时，每个场景有不同事件与回应入口，不是同一段换人名。',
+      '如已挂载正则输出规则，只有需要显示的面板才输出对应数据标签，字段名称、顺序、边界必须与 findRegex 一致；不要把 replaceString 的 HTML 当成角色对白。独立开场标记只放在指定开场，不能强迫每轮重复输出。',
+      greetingCount(draft)>1?'本次生成 '+greetingCount(draft)+' 个各自完整的开场，每个约 '+draft.words+' 字。严格返回 JSON {"schema":"qingli.greetings/v1","first_mes":"默认开场全文","alternate_greetings":["备用开场全文"]}，备用数量为 '+(greetingCount(draft)-1)+'，不要代码围栏。':'本次只输出一个完整开场正文，不要标题、分析、JSON 包装或写作说明。'
+    ].join('\n');
+    return [
+      '先区分：独立开场页只匹配专属标记；每轮状态/任务/背包面板只匹配自己的数据块。按需求决定单面板或多个独立脚本，不能一个宽泛表达式吞掉整个回复。',
+      '每个动态面板必须形成闭环：模型输出的数据边界与字段 → findRegex 捕获 → replaceString 的 $1 等占位 → 世界书输出说明 → 可实际匹配的 examples。给出完整字段顺序、空值写法和具体样例，不能仅写“输出状态栏”。',
+      '跨行内容使用非贪婪 [\\s\\S]*? 或 s 标志；正确转义分隔符和 JSON 反斜杠；可选格式使用非捕获组，避免改变捕获编号。不得把数据内容写死在替换 HTML 中，不吞掉面板之外的正文。',
+      '样式限定在每个面板专属 class 下，不修改全局 body、button、textarea；盒模型 border-box，宽度 100% 并限制 max-width，长文字可换行。手机一列，电脑可多列；需要折叠用原生 details/summary。输出完整的 HTML/CSS，不用截断省略号、伪代码和无效按钮冒充交互。',
+      '只生成当前需求必要的面板。没有要求的计分系统、变量库、网络图片、脚本或外部插件依赖不要擅自添加。开场页面、每轮显示、仅清理文本必须分开，不能把开场页规则挂成每轮必输出。'
+    ].join('\n');
+  }
+  function greetingBundle(value){
+    const source=trim(value);
+    if(!/^\s*(?:```(?:json)?\s*)?\{\s*"/.test(source))return {first_mes:source,alternate_greetings:[]};
+    const parsed=runtime().parse(source);
+    if(parsed.schema!=='qingli.greetings/v1'||!trim(parsed.first_mes)||!Array.isArray(parsed.alternate_greetings)||parsed.alternate_greetings.some(row=>typeof row!=='string'||!trim(row)))throw Error('多开场格式不完整，请继续生成或编辑后保存');
+    return parsed;
+  }
+  function refreshGreetingPreview(){
+    if(window.state.currentApp!=='greeting')return;
+    q('pwGreetingPreview')?.remove();const source=q('pwGenOutput');if(!source)return;
+    let data;try{data=greetingBundle(source.value)}catch{return}if(!data.alternate_greetings.length)return;
+    const section=document.createElement('details');section.id='pwGreetingPreview';section.className='pwPanel';section.open=true;
+    const title=document.createElement('summary');title.textContent='逐个查看开场白 · '+(data.alternate_greetings.length+1)+' 个';section.append(title);
+    [data.first_mes,...data.alternate_greetings].forEach((value,index)=>{const entry=document.createElement('details'),label=document.createElement('summary'),body=document.createElement('p');label.textContent=index?'备用开场 '+index:'默认开场';body.textContent=value;body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';entry.append(label,body);entry.open=index===0;section.append(entry)});source.closest('section').append(section);
+  }
   function renderSpecial(app){
     activate(app,app==='greeting'?'开场白生成器':'正则生成器',app==='greeting'?'读取引用资料，按需求创作可用于角色卡的开场白。':'按需求生成酒馆正则与 HTML 替换模板；预览隔离，默认不运行。');
     const draft=draftFor(app),policy=runtime().policy(app);
     const opening=app==='regex'&&regexOpening();
     const modes=app==='regex'?'<div class="pwModeSwitch">'+button('每轮显示正则',"qingliProjects.switchRegexMode('recurring')",opening?'':'primary')+button('开场白卡片',"qingliProjects.switchRegexMode('opening')",opening?'primary':'')+'</div>':'';
     const regexFields=app==='regex'&&!opening?`<label>格式 / 样例代码（可选）<textarea id="pwRegexSample" onchange="qingliProjects.saveDraft('regex')">${esc(draft.sample)}</textarea></label><label>世界书触发关键词<input id="pwRegexTrigger" value="${esc(draft.trigger)}" placeholder="AI 会根据需求自动填写"></label><label>待匹配消息格式<textarea id="pwRegexFormat">${esc(draft.format)}</textarea></label><div class="pwActions">${button('AI 自动补齐格式','qingliProjects.fillRegexFormat()')}</div>`:'';
-    const nameField=app==='regex'?`<details class="pwAdvancedFields"><summary>高级设置（可选）</summary><label>资料名称<input id="pwGenName" value="${esc(draft.name)}" placeholder="留空则自动命名"></label>${regexFields}</details>`:`<label>资料名称<input id="pwGenName" value="${esc(draft.name)}" placeholder="可自行命名"></label>`;
+    const nameField=app==='regex'?`<details class="pwAdvancedFields"><summary>高级设置（可选）</summary><label>资料名称<input id="pwGenName" value="${esc(draft.name)}" placeholder="留空则自动命名"></label>${regexFields}</details>`:`<details class="pwAdvancedFields"><summary>开场数量与资料名称（可选）</summary><label>开场数量<select id="pwGreetingCount" onchange="qingliProjects.saveDraft('greeting')">${Array.from({length:6},(_,i)=>`<option value="${i+1}" ${greetingCount(draft)===i+1?'selected':''}>${i===0?'一个完整开场':(i+1)+' 个不同场景的开场'}</option>`).join('')}</select></label><p class="pwHint">多个开场会分别进入角色卡的默认开场和备用开场，字数为每个开场的目标长度。</p><label>资料名称<input id="pwGenName" value="${esc(draft.name)}" placeholder="可自行命名"></label></details>`;
     q('appContent').innerHTML=`<div class="pwWorkspace" id="pwSpecial">${modes}<section class="pwPanel"><label class="pwMainNeed">${app==='regex'?'你想让正则实现什么？':'生成需求'}<textarea id="pwGenNeed" onchange="qingliProjects.saveDraft('${app}')" placeholder="${app==='greeting'?'相遇场景、视角、关系、氛围和互动引子':'例如：把助手输出的状态标签转换成彩色角色状态卡，并在消息中自动显示'}">${esc(draft.need)}</textarea></label>${app==='greeting'?`<label>期望开场白字数<input type="number" id="pwGreetingWords" min="1" value="${esc(draft.words)}" onchange="qingliProjects.saveDraft('greeting')"></label>`:''}${app==='regex'?'<p class="pwHint pwFlowHint">填写需求 → AI 智能匹配标签 → AI 生成。触发词与消息格式会一起补齐，高级设置通常无需填写。</p>':''}${specialTagPanel(app,draft,policy)}<p class="pwHint">本轮生成 ${policy.genMin}–${policy.genMax} 次，可在设置中心调整。</p><div class="pwActions">${button('AI 生成',`qingliProjects.generateSpecial('${app}')`,'primary')}${button('继续未完成内容',`qingliProjects.generateSpecial('${app}',true)`)}${button('保存到资料库','qingliProjects.saveSpecial()')}</div><p id="pwGenStatus" role="status"></p>${nameField}</section>${referencePicker(app)}<section class="pwPanel"><label>结果（可编辑）<textarea id="pwGenOutput" class="pwOutput" onchange="qingliProjects.saveDraft('${app}')">${esc(draft.output)}</textarea></label><div class="pwActions pwResultActions">${button('清空结果','qingliProjects.clearSpecialOutput()')}</div>${app==='regex'?`<label>测试输入<textarea id="pwRegexTest">${esc(draft.regexTest)}</textarea></label><div class="pwActions">${button('检查格式并测试匹配','qingliProjects.testRegex()')}${button('预览替换 HTML','qingliProjects.previewRegex()')}</div><pre id="pwRegexTestResult"></pre><iframe id="pwRegexPreview" title="正则 HTML 隔离预览" sandbox=""></iframe>`:''}</section></div>`;insertHandoff();
   }
   function specialContext(draft){const items=draft.refs.filter(Boolean).map(id=>lib().find(item=>item.id===id));if(items.some(item=>!item))throw Error('引用资料已删除，请重新选择');return items.map(item=>'【引用｜'+item.title+'】\n'+contextBody(item)).join('\n\n')}
   async function generateSpecial(app,resume=false){
+    if(runtime().busy)return notify('已有内容正在生成，请等待完成');
     const draft=saveDraft(app);if(!trim(draft.need))return notify('请先填写生成需求');
     const key=specialKey(app),opening=key==='regex:opening',root=q('pwSpecial');
-    const visible=()=>q('pwSpecial')===root;
+    const visible=()=>window.state.currentApp===app&&specialKey(app)===key&&!!q('pwSpecial');
     try{
       const prompt=resume&&window.state.generatorSessions?.[key]?.prompt||[app==='greeting'?'按需求生成可用于酒馆角色卡的开场白，保留 {{char}} / {{user}} 占位符，不代替用户决定行动。只输出完整开场白正文，期望 '+draft.words+' 字，完整性优先。':opening?'只输出完整、独立、静态的开场白卡片 HTML，使用内联样式或 CSS，不使用外部资源、脚本、表单、事件属性。':'生成酒馆 regex_scripts 及与之配套的模型输出格式，严格 JSON，不要 Markdown 围栏。返回 {"schema":"qingli.regex-bundle/v1","regex_scripts":[脚本],"worldbook_entries":[{"comment":"具体功能输出格式","script_ids":["对应脚本ID"],"content":"按需求编写准确的标签、字段、顺序及完整样例","keys":[],"constant":true,"enabled":true}],"examples":[{"script_id":"对应ID","text":"能够实际匹配的完整示例"}]}。每个脚本必须含 id、scriptName、findRegex、replaceString、trimStrings、placement、disabled、markdownOnly、promptOnly、runOnEdit、substituteRegex、minDepth、maxDepth。findRegex 使用 /pattern/flags；HTML 写入 replaceString，匹配捕获使用 $1 等。输出格式说明进入世界书，替换HTML进入正则，两者的标签与捕获字段必须一致。不要引入外部脚本、网络请求、事件处理器或主动执行代码。仅按用户界面要求生成静态 HTML/CSS。',app==='regex'&&!opening?'显示正则用于助手输出，placement 为 [2]，markdownOnly 为 true，promptOnly 为 false。世界书 keys 与给定触发词一致；未设置触发词时使用常驻条目。':'',runtime().context(),'【已选标签】\n'+JSON.stringify(draft.greetingTags),'【待匹配格式与触发】\n'+[draft.format,draft.trigger].filter(Boolean).join('\n'),'【用户需求】\n'+draft.need,'【完整引用资料】\n'+specialContext(draft),app==='regex'?'【格式样例】\n'+draft.sample:''].join('\n\n');
-      const result=await runtime().run(app,prompt,{resume,sessionKey:key,onProgress:value=>{if(visible()&&q('pwGenStatus'))q('pwGenStatus').textContent=value},onPartial:value=>{draft.output=value;if(visible()){if(q('pwGenOutput'))q('pwGenOutput').value=value;window.state.currentOutput=value}save()}});
+      const requestPrompt=resume?prompt:[app==='greeting'&&greetingCount(draft)>1?prompt.replace('只输出完整开场白正文','按下方多开场 JSON 格式输出完整正文'):prompt,specialDesign(app,draft)].join('\n\n');
+      const result=await runtime().run(app,requestPrompt,{resume,sessionKey:key,onProgress:value=>{if(visible()&&q('pwGenStatus'))q('pwGenStatus').textContent=value},onPartial:value=>{draft.output=value;draftFor(app).output=value;if(visible()){if(q('pwGenOutput'))q('pwGenOutput').value=value;window.state.currentOutput=value}}});
       const output=opening&&result.complete?openingRegexBundle(draft,result.text):result.text;
       draft.output=output;draft.complete=result.complete;
+      Object.assign(draftFor(app),{output,complete:result.complete});
       if(visible()){q('pwGenOutput').value=output;window.state.currentOutput=output}
       save();
-      if(app==='regex'&&result.complete)await checkRegex(output);
+      if(app==='regex'&&result.complete){
+        await checkRegex(output);
+        if(visible()){
+          const bundle=parseRegex(output);
+          if(!trim(draft.regexTest)&&bundle.examples?.length){draft.regexTest=bundle.examples.map(row=>row.text).join('\n\n');q('pwRegexTest').value=draft.regexTest;}
+          await testRegex();await previewRegex();save();
+        }
+      }
+      if(app==='greeting'&&result.complete){const data=greetingBundle(output);if(greetingCount(draft)>1&&data.alternate_greetings.length+1!==greetingCount(draft))throw Error('返回的开场数量与选择不一致，已保留内容，请继续补充或编辑');if(visible())refreshGreetingPreview()}
       if(app==='regex'&&result.complete&&!visible())return;
       if(visible())q('pwGenStatus').textContent=result.complete?'生成完成，结果可编辑后保存':'内容尚未完整，已保留，可继续生成';
       if(result.complete&&visible())await autoSave(app);
@@ -400,6 +472,7 @@
     saveDraft('regex');store().drafts.regex.mode=mode;save();renderSpecial('regex');insertClear('regex');
   }
   async function fillRegexFormat(requestBudget){
+    if(runtime().busy)return notify('请等待生成完成后修改格式');
     const draft=saveDraft('regex');
     const trigger=q('pwRegexTrigger'),format=q('pwRegexFormat');
     try{
@@ -412,10 +485,13 @@
   let matchingSpecial=false;
   async function matchSpecialTags(app){
     if(matchingSpecial)return;
+    if(runtime().busy)return notify('请等待生成完成后匹配标签');
     const draft=saveDraft(app),root=q('pwSpecial'),status=q('pwMatchStatus'),control=q('pwMatchTags'),policy=runtime().policy(app);
     if(!trim(draft.need)&&!draft.refs.some(Boolean))return notify('请先填写需求或挂载引用资料');
     const batches=Array.from({length:policy.tagMin},()=>({}));
-    Object.keys(specialLayers(app)).forEach((key,index)=>{batches[index%batches.length][key]=tagOptions(app,key)});
+    const layerKeys=Object.keys(specialLayers(app));
+    layerKeys.forEach((key,index)=>{batches[index%batches.length][key]=tagOptions(app,key)});
+    for(let i=0;i<batches.length;i++)if(!Object.keys(batches[i]).length){const key=layerKeys[i%layerKeys.length];batches[i][key]=tagOptions(app,key)}
     const pending=batches.filter(batch=>Object.keys(batch).length),budget={limit:policy.tagMax,used:0};
     const failed=[];matchingSpecial=true;control.disabled=true;
     try{
@@ -423,8 +499,11 @@
       const withFormat=app==='regex'&&!regexOpening();let formatFilled=!withFormat;
       async function matchBatch(batch){
         status.textContent='正在匹配 · 最多 '+budget.limit+' 次';
-        const raw=runtime().parse(await runtime().request('理解创作需求及引用资料，从每个分层挑选相关标签，无相关标签可填空数组。'+(withFormat?'只返回 JSON {"tags":{"候选分层":["候选标签"]},"trigger":"世界书逗号分隔触发词，常驻则空字符串","format":"依据需求设计完整的待匹配消息格式，含精确字段、边界和输出示例"}。同时完成标签选择和格式设计，不要省略 format。':'只返回 JSON 对象，键必须与候选分层一致，值必须是候选标签数组。')+'\n'+input+'\n【候选】'+JSON.stringify(batch),{requestBudget:budget}));
-        const result=withFormat?raw.tags:raw;
+        const schema=withFormat?'只返回 JSON {"tags":{"候选分层":["候选标签"]},"trigger":"世界书逗号分隔触发词，常驻则空字符串","format":"每个面板独立的边界、字段顺序、空值写法和完整样例"}。同时完成标签选择和具体格式设计，不要省略 format。'
+          :app==='greeting'?'只返回 JSON {"tags":{"候选分层":["候选标签"]},"greeting_count":开场数量}。数量范围 1–6；用户明确要求多个场景时按需求设置，否则保留 '+greetingCount(draft)+'。标签需对应当前事件、人物关系、视角、风格、回应钩子与设定边界，不要把每种类型都选上。'
+          :'只返回 JSON 对象，键必须与候选分层一致，值必须是候选标签数组。';
+        const raw=runtime().parse(await runtime().request('理解创作需求及引用资料，从每个分层挑选相关标签，无相关标签可填空数组。'+schema+'\n'+input+'\n【候选】'+JSON.stringify(batch),{requestBudget:budget}));
+        const result=withFormat?raw.tags:raw.tags||raw;
         if(Object.entries(batch).some(([key,values])=>!Array.isArray(result?.[key])||result[key].some(tag=>!values.includes(tag))))throw Error('标签分层返回不完整');
         if(withFormat&&(typeof raw.trigger!=='string'||typeof raw.format!=='string'||!trim(raw.format)))throw Error('接口未返回完整格式，已有设置已保留');
         if(q('pwSpecial')!==root)return;
@@ -434,6 +513,7 @@
           for(const tag of section.querySelectorAll('.tag'))tag.classList.toggle('on',chosen.includes(tag.dataset.value));
         }
         if(withFormat&&!formatFilled){q('pwRegexTrigger').value=raw.trigger;q('pwRegexFormat').value=raw.format;formatFilled=true;}
+        if(app==='greeting'&&Number.isInteger(raw.greeting_count)&&raw.greeting_count>=1&&raw.greeting_count<=6)q('pwGreetingCount').value=String(raw.greeting_count);
         saveDraft(app);
       }
       const unfinished=[];
@@ -450,7 +530,7 @@
     }catch(error){status.textContent=error.message}
     finally{matchingSpecial=false;control.disabled=false}
   }
-  function parseRegex(value){return JSON.parse(trim(value).replace(/^```(?:json)?\s*/,'').replace(/```\s*$/,''))}
+  function parseRegex(value){return runtime().parse(value)}
   function validateRegex(value){
     const parsed=parseRegex(value),scripts=Array.isArray(parsed)?parsed:parsed?.regex_scripts||[parsed];
     if(!Array.isArray(scripts)||!scripts.length||scripts.some(s=>!s||typeof s.scriptName!=='string'||typeof s.findRegex!=='string'||typeof s.replaceString!=='string'||!Array.isArray(s.placement)))throw Error('正则格式需为 regex_scripts 数组，含名称、匹配、替换和 placement');
@@ -473,6 +553,13 @@
       for(const script of scripts){
         const parts=script.findRegex.match(/^\/(.*)\/([a-z]*)$/s);
         const re=parts?new RegExp(parts[1],parts[2]):new RegExp(script.findRegex,'g');
+        // Count actual capture groups, ignoring escapes, classes and lookarounds.
+        let groups=0,inClass=false;
+        for(let i=0;i<re.source.length;i++){
+          const c=re.source[i];if(c==='\\'){i++;continue}if(c==='[')inClass=true;else if(c===']')inClass=false;
+          else if(c==='('&&!inClass&&(re.source[i+1]!=='?'||re.source[i+2]==='<'&&!['=','!'].includes(re.source[i+3])))groups++;
+        }
+        for(const ref of script.replaceString.replace(/\$\$/g,'').matchAll(/\$(\d{1,2})/g))if(Number(ref[1])<1||Number(ref[1])>groups)throw Error('替换引用 $'+ref[1]+' 没有对应捕获字段：'+script.scriptName);
         const samples=examples?.filter(example=>example.script_id===script.id)||[];
         if(examples&&(!samples.length||samples.some(sample=>{re.lastIndex=0;return !re.test(sample.text)})))throw Error('正则样例无法匹配：'+script.scriptName);
         if(script.disabled)continue;
@@ -500,14 +587,15 @@
   }
   async function saveSpecial(){
     const app=window.state.currentApp;if(!['greeting','regex'].includes(app))throw Error('当前不是开场白或正则生成器');
-    const draft=saveDraft(app);if(!trim(draft.output))throw Error('请先生成或填写结果');if(runtime().busy)throw Error('请等待生成完成');if(window.state.generatorSessions?.[specialKey(app)]?.complete===false)throw Error('生成尚未完成，请先继续生成');
+    const draft=saveDraft(app);if(!trim(draft.output))throw Error('请先生成或填写结果');if(runtime().busy)throw Error('请等待生成完成');const partial=window.state.generatorSessions?.[specialKey(app)]?.complete===false;if(partial&&app==='regex')throw Error('正则尚未完整，任务草稿已保留，可继续生成；也可返回项目稍后继续');
     const h=store().handoff,output=draft.output,name=trim(draft.name);
     if(app==='regex')await checkRegex(output);
+    if(app==='greeting'&&!partial)greetingBundle(output);
     let item=draft.savedId&&lib().find(row=>row.id===draft.savedId);
     const original=item&&clone(item);
     if(!item){item={id:uid(app),createdAt:now()};lib().unshift(item)}
-    if(!original||body(item)!==output||(name&&name!==(item.projectOriginalTitle||item.title))){
-      Object.assign(item,{type:app,title:name||item.title||labels[app]+'-'+new Date().toLocaleString(),fullContent:output,summary:output.slice(0,150),updatedAt:now(),sourceApp:labels[app]+'生成器'});
+    if(!original||body(item)!==output||item.generationStatus!==(partial?'partial':'complete')||(name&&name!==(item.projectOriginalTitle||item.title))){
+      Object.assign(item,{type:app,title:name||item.title||labels[app]+'-'+new Date().toLocaleString(),fullContent:output,summary:output.slice(0,150),generationStatus:partial?'partial':'complete',updatedAt:now(),sourceApp:labels[app]+'生成器'});
       if(name&&item.projectOriginalTitle)item.projectOriginalTitle=name;
       try{await persist(item)}catch(error){if(original)Object.assign(item,original);else window.state.library=lib().filter(row=>row!==item);throw error}
     }
@@ -541,18 +629,24 @@
   async function autoSave(app){
     if(window.state.currentApp!==app||store().handoff?.targetApp!==app)return;
     savingProjectResult=true;
-    try{if(!await saveResult(app))throw Error('未收到资料保存回执');notify('已保存到资料库并关联项目')}
+    try{captureCurrentDraft();if(!await saveResult(app))throw Error('未收到资料保存回执');notify('已保存到资料库并关联项目')}
     catch(error){notify('正文已生成，项目保存未完成：'+error.message)}
     finally{savingProjectResult=false}
   }
   function projectGenerationPending(){return store().handoff?.targetApp===window.state.currentApp&&(runtime().busy||savingProjectResult)}
   for(const name of saveNames){const base=window[name];if(typeof base!=='function')continue;window[name]=async function(){
     const app=window.state.currentApp,h=store().handoff,session=window.state.generatorSessions?.[app];
-    if(session?.complete===false)throw Error('生成尚未完整，请先继续生成后再保存');
+    if(runtime().busy)throw Error('内容仍在生成，请等待本次请求结束再保存');
     const output=app==='novel'?window.getNovelFullText():app==='htmlgen'?q('htmlGenCode')?.value:app==='stylegen'?window.state.styleWorkspaceOutput:window.state.currentOutput;
-    if(h?.targetApp===app&&trim(output)){const same=lib().find(item=>item.projectId===h.projectId&&item.projectTaskId===h.taskId&&body(item)===output);if(same){await attachSaved(same,h);return same}}
+    const generationStatus=session?.complete===false?'partial':'complete';
+    if(h?.targetApp===app&&trim(output)){const same=lib().find(item=>item.projectId===h.projectId&&item.projectTaskId===h.taskId&&body(item)===output);if(same){same.generationStatus=generationStatus;await attachSaved(same,h);return same}}
+    if(h?.targetApp===app&&trim(output)){
+      const draft=lib().find(item=>item.projectId===h.projectId&&item.projectTaskId===h.taskId&&item.generationStatus==='partial');
+      if(draft){const previous=clone(draft);Object.assign(draft,{fullContent:output,summary:output.slice(0,150),generationStatus,updatedAt:now()});try{await attachSaved(draft,h)}catch(error){Object.assign(draft,previous);throw error}return draft}
+    }
     const ids=new Set(lib().map(item=>item.id)),result=await base.apply(this,arguments),added=lib().filter(item=>!ids.has(item.id));
-    if(h?.targetApp===app){const item=(result?.id&&lib().find(row=>row.id===result.id))||added.find(row=>body(row)===output);if(item){await attachSaved(item,h);return item}}return result;
+    const item=(result?.id&&lib().find(row=>row.id===result.id))||added.find(row=>body(row)===output);
+    if(item){item.generationStatus=generationStatus;if(h?.targetApp===app)await attachSaved(item,h);else await persist(item);return item}return result;
   }}
   const previousOpen=window.openApp;
   window.openApp=function(app){
@@ -571,7 +665,7 @@
       save();
     }
     if(app==='creation'||app==='storyhub'){activate('creation','创作中心','项目与任务');initialize().then(render).catch(error=>notify(error.message));return}
-    if(['greeting','regex'].includes(app)){renderSpecial(app);insertClear(app);return}
+    if(['greeting','regex'].includes(app)){renderSpecial(app);insertClear(app);if(app==='greeting')refreshGreetingPreview();return}
     const result=previousOpen.apply(this,arguments);
     const draft=!openingTask&&data.independentDrafts?.[app];if(draft)restoreDraft(app,draft);
     if(openingTask||store().handoff?.targetApp===app)insertHandoff();
