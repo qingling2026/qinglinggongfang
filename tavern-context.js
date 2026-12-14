@@ -45,7 +45,7 @@ export function prepareMessages(messages, snapshot, context) {
     const preset = snapshot.preset.parts.map(part => ({ role: part.role, content: replaceNames(part.content) }));
     const lore = snapshot.books.map(book => '【全局世界书：' + book.name + '】\n' + book.entries.map(entry => '【' + (entry.comment || entry.name || '条目') + '】\n' + entry.content).join('\n\n')).join('\n\n');
     return [...preset, ...(lore ? [{ role: 'system', content: '以下是酒馆已启用的全局世界书中未禁用的条目。当前正在工坊中创作或生成资料，请遵循其世界设定、人物约束与规则。\n\n' + replaceNames(lore) }] : []),
-        { role: 'system', content: '当前任务来自角色工坊。请执行随后给出的生成、抽取或工具规划任务，并遵守其具体输出格式；不要把角色设定、NPC 生成、JSON 规划等任务改写成与当前酒馆角色的聊天续写。预设用于创作风格，世界书用于设定约束。' },
+        { role: 'system', content: '当前任务来自角色工坊。完整读取并遵循已启用的预设条目和世界书约束。预设优先于工坊内置的默认写法，不仅限于风格参考；仅保留当前工具的产物类型、必要字段与技术语法。角色生成角色资料、正则生成正则，不将任务改写成酒馆聊天续写。工坊设置中另外挂载的预设也必须执行，不得被忽略。' },
         ...messages];
 }
 

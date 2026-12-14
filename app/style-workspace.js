@@ -73,7 +73,7 @@
           '提取重点 '+(q('batchCharacterExtractExtra')?.value||''),
           '已有名单 '+JSON.stringify(session.people.map(({id,name,aliases})=>({id,name,aliases}))),
           '本段原文\n'+source.slice(start,end)].join('\n\n');
-      let finish='';const raw=await runtime.request(prompt,{onResponse:meta=>{finish=meta.finishReason}});
+      let finish='';const raw=await runtime.request(prompt,{writingRules:true,onResponse:meta=>{finish=meta.finishReason}});
       const rows=runtime.parse(raw).people;
       if(finish==='length'||!Array.isArray(rows)||rows.some(row=>typeof row?.name!=='string'||!row.name.trim()||typeof row.content!=='string'||!row.content.trim()))throw Error('角色档案返回不完整，请重试本轮');
       if(fuse&&(rows.length!==session.people.length||new Set(rows.map(row=>row.id)).size!==rows.length||rows.some(row=>!session.people.some(person=>person.id===row.id))))throw Error('整合结果遗漏或重复角色，已保留原档案');

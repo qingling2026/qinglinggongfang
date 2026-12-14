@@ -236,6 +236,8 @@ try{
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.state.library.length`),state.libraryCount);
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.qingliProjects.store().projects.length`),0,'project database is scoped per host user');
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.localStorage.getItem('persistent-test')`),null);
+    const presetCases=fs.readFileSync(path.join(root,'tests/writing-preset-regressions.js'),'utf8');
+    console.log('Writing preset regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(presetCases)})`));
     const outputCases=fs.readFileSync(path.join(root,'tests/generation-output-regressions.js'),'utf8');
     console.log('Output completeness regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(outputCases)})`));
     for(const filename of ['assistant-output-regressions.js','all-output-regressions.js']){

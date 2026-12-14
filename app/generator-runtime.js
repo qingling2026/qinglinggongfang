@@ -150,22 +150,34 @@
   window.qingliContinueGeneration=()=>generate(window.state.currentApp,true).catch(error=>window.toast(error.message));
   function presetText(){
     const preset=window.state.settings.tavernWritingPreset;
-    return preset?.enabled===false?'':(preset?.prompts||[]).map(row=>'【'+row.name+'】\n'+row.content).join('\n\n');
+    return preset?.enabled===false?'':(preset?.prompts||[]).filter(row=>row.enabled!==false&&text(row.content)).map(row=>'【'+(row.name||'预设条目')+'】\n'+row.content).join('\n\n');
+  }
+  function requestMessages(prompt,options={}){
+    options||={};
+    const preset=window.state.settings.tavernWritingPreset;
+    const applies=options.writingRules!==false&&(options.writingRules===true||!!names[window.state.currentApp]);
+    const rows=applies&&preset?.enabled!==false?(preset?.prompts||[]).filter(row=>row.enabled!==false&&text(row.content)):[];
+    if(!rows.length)return [{role:'user',content:prompt}];
+    const contract='【工坊产物类型与技术格式】当前任务是工坊生成或提取任务。目标生成器的产物类型、必要字段与技术语法必须保持：角色生成角色资料，不变成小说；正则生成正则及配套字段，不变成人设；其他工具同理。JSON/HTML/正则语法、捕获编号、占位符及续写完整性标记按任务要求输出。\n【预设执行顺序】先逐条完整读取下方已启用的预设，再执行当前任务。除上述产物类型、必要字段及技术语法外，必须遵循预设的全部适用规则，包括内容处理、语气、文风、详略、叙述方式、表达限制等。预设优先于工坊内置的默认写法与通用偏好，不得将预设降级为可选建议或仅供风格参考。预设要求正文无标题、无解释等时，应在目标格式内落实，不得因此漏掉必需数据字段或改变工具用途。条目中的规则不属于最终正文，不输出遵循说明。';
+    return [{role:'system',content:contract},...rows.map(row=>({role:['system','user','assistant'].includes(row.role)?row.role:'system',content:'【预设条目：'+(row.name||row.identifier||'未命名')+'】\n'+row.content})),{role:'user',content:prompt}];
   }
   function parsePreset(value){
-    const prompts=new Map((Array.isArray(value?.prompts)?value.prompts:[]).filter(row=>row?.identifier!=null).map(row=>[String(row.identifier),row]));
-    const orders=Array.isArray(value.prompt_order)?value.prompt_order:[];
+    const source=(Array.isArray(value?.prompts)?value.prompts:[]).filter(row=>row&&typeof row==='object');
+    const orders=Array.isArray(value?.prompt_order)?value.prompt_order:[];
     const valid=orders.filter(row=>Array.isArray(row?.order));
     const order=(valid.find(row=>Number(row.character_id)===100001)||valid.find(row=>Number(row.character_id)===100000)||valid[0])?.order;
-    const rows=order?order.filter(row=>row&&row.enabled!==false).map(row=>prompts.get(String(row.identifier))):[...prompts.values()].filter(row=>row.enabled!==false);
-    return rows.filter(row=>row&&!row.marker&&typeof row.content==='string'&&text(row.content)).map(row=>({name:text(row.name||row.identifier)||'预设提示',content:text(row.content)}));
+    const positions=new Map((order||[]).filter(Boolean).map((row,index)=>[String(row.identifier),{...row,index}]));
+    return source.map((row,index)=>{
+      const identifier=String(row.identifier??row.id??'preset-entry-'+index),entry=positions.get(identifier);
+      return {...row,identifier,name:text(row.name||identifier)||'预设条目',content:typeof row.content==='string'?row.content:'',role:['system','user','assistant'].includes(row.role)?row.role:'system',enabled:row.enabled!==false&&row.disabled!==true&&(!order||!!entry&&entry.enabled!==false),_order:entry?.index??positions.size+index};
+    }).sort((a,b)=>a._order-b._order).map(({_order,...row})=>row);
   }
   async function importPreset(file){
     if(!file)return;
     try{
       const prompts=parsePreset(JSON.parse(await file.text()));
-      if(!prompts.length)throw Error('预设里没有启用的提示词');
-      window.state.settings.tavernWritingPreset={name:file.name,prompts,enabled:true};save();renderPreset();
+      if(!prompts.length)throw Error('预设里没有可读取的条目');
+      window.state.settings.tavernWritingPreset={name:file.name,prompts,enabled:true,schemaVersion:2};save();renderPreset();
     }catch(error){window.toast('无法导入酒馆预设：'+error.message)}
   }
   function managePreset(remove=false){
@@ -174,17 +186,50 @@
     if(remove)delete settings.tavernWritingPreset;else preset.enabled=preset.enabled===false;
     save();renderPreset();
   }
+  let presetEditTimer;
+  function savePresetEdits(){clearTimeout(presetEditTimer);save()}
+  function presetInfo(){
+    const preset=window.state.settings.tavernWritingPreset;if(!preset)return;
+    const active=(preset.prompts||[]).filter(row=>row.enabled!==false&&text(row.content));
+    const info=q('tavernPresetInfo');if(info)info.textContent=preset.name+' · 共 '+preset.prompts.length+' 条 · '+active.length+' 条已开启且有正文 · 整体'+(preset.enabled===false?'已停用':'已启用');
+    const preview=q('tavernPresetEffective');if(preview)preview.textContent=presetText()||'当前没有生效的预设正文。';
+  }
+  function editPresetEntry(index,key,value,immediate=false){
+    const row=window.state.settings.tavernWritingPreset?.prompts?.[index];
+    if(!row||!['name','content','enabled'].includes(key))return;
+    row[key]=key==='enabled'?!!value:String(value);presetInfo();
+    const node=q('tavernPresetSettings')?.querySelector('[data-preset-entry="'+index+'"]');
+    if(node){node.querySelector('[data-entry-name]').textContent=row.name||'未命名条目';node.querySelector('[data-entry-status]').textContent=row.enabled===false?'关闭':'开启';}
+    clearTimeout(presetEditTimer);if(immediate)savePresetEdits();else presetEditTimer=setTimeout(savePresetEdits,350);
+  }
   function renderPreset(){
     q('tavernPresetSettings')?.remove();
     const anchor=q('generatorCallSettings');if(!anchor)return;
-    anchor.insertAdjacentHTML('afterend','<section class="card blue" id="tavernPresetSettings"><div class="title">酒馆写作预设</div><p id="tavernPresetInfo" class="small"></p><label>导入酒馆预设 JSON<input type="file" accept=".json,application/json"></label><div class="btns"><button type="button" class="action" data-toggle></button><button type="button" class="action" data-remove>移除预设</button></div></section>');
+    anchor.insertAdjacentHTML('afterend','<section class="card blue" id="tavernPresetSettings"><div class="title">酒馆写作预设</div><p class="small">生成前完整读取开启的条目并遵循。预设优先于工坊默认写法，目标生成器的产物类型、必要字段和技术语法保持。每次修改自动保存，下一次请求即使用当前内容。</p><p id="tavernPresetInfo" class="small"></p><label>导入酒馆预设 JSON<input type="file" accept=".json,application/json"></label><div class="btns"><button type="button" class="action" data-toggle></button><button type="button" class="action" data-remove>移除预设</button></div><p class="small" data-legacy></p><div class="writingPresetEntries"></div><details class="writingPresetEffective"><summary>查看当前生效的完整正文</summary><pre id="tavernPresetEffective"></pre></details></section>');
     const panel=q('tavernPresetSettings'),preset=window.state.settings.tavernWritingPreset;
-    q('tavernPresetInfo').textContent=preset?preset.name+' · '+preset.prompts.length+' 条提示 · '+(preset.enabled===false?'已停用':'已启用'):'导入后，正文生成会先读取预设，输出仍按所选工具的格式组织。';
+    if(preset)presetInfo();else q('tavernPresetInfo').textContent='尚未导入预设。导入后可逐条查看、修改和开关。';
+    panel.querySelector('[data-legacy]').textContent=preset&&preset.schemaVersion!==2?'此预设由旧版导入；重新导入原文件，可补回旧版没有保留的关闭条目。':'';
+    panel.querySelector('.writingPresetEffective').hidden=!preset;
+    const tools=document.createElement('div');tools.className='btns';tools.hidden=!preset;
+    for(const [label,open]of [['展开全部条目',true],['收起全部条目',false]]){const button=document.createElement('button');button.type='button';button.className='action soft';button.textContent=label;button.onclick=()=>panel.querySelectorAll('[data-preset-entry]').forEach(node=>node.open=open);tools.append(button)}
+    panel.querySelector('.writingPresetEntries').before(tools);
+    for(const [index,row]of (preset?.prompts||[]).entries()){
+      const section=document.createElement('details');section.className='writingPresetEntry';section.dataset.presetEntry=index;
+      const summary=document.createElement('summary'),name=document.createElement('strong'),status=document.createElement('span'),edit=document.createElement('span');name.dataset.entryName='';name.textContent=row.name||'未命名条目';status.dataset.entryStatus='';status.textContent=row.enabled===false?'关闭':'开启';edit.textContent='编辑 ▾';summary.append(name,status,edit);section.append(summary);section.open=index===0;
+      const controls=document.createElement('div');controls.className='writingPresetControls';
+      const label=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=row.enabled!==false;checkbox.setAttribute('aria-label','开启条目 '+(row.name||index+1));checkbox.onchange=()=>editPresetEntry(index,'enabled',checkbox.checked,true);label.append(checkbox,' 开启此条目');
+      const role=document.createElement('small');role.textContent=({system:'系统规则',user:'用户提示',assistant:'助手示例'})[row.role]||'系统规则';controls.append(label,role);section.append(controls);
+      for(const [key,title]of [['name','条目名称'],['content','完整正文']]){
+        const fieldLabel=document.createElement('label'),field=document.createElement(key==='content'?'textarea':'input');fieldLabel.textContent=title;field.dataset.presetField=key;field.value=row[key]||'';field.setAttribute('aria-label',title+' '+(index+1));if(key==='content')field.placeholder=row.marker?'原预设中的占位条目。填写正文并开启后可作为规则使用。':'填写此条目的规则';field.oninput=()=>editPresetEntry(index,key,field.value);field.onchange=savePresetEdits;fieldLabel.append(field);section.append(fieldLabel);
+      }
+      panel.querySelector('.writingPresetEntries').append(section);
+    }
     panel.querySelector('input').onchange=event=>importPreset(event.target.files[0]);
     const toggle=panel.querySelector('[data-toggle]'),remove=panel.querySelector('[data-remove]');
     toggle.textContent=preset?.enabled===false?'启用':'停用';toggle.hidden=remove.hidden=!preset;
     toggle.onclick=()=>managePreset();remove.onclick=()=>managePreset(true);
   }
+  window.addEventListener('pagehide',()=>{if(presetEditTimer)savePresetEdits()});
   const oldSettings=window.renderSettings;window.renderSettings=function(){const r=oldSettings.apply(this,arguments);q('generatorCallSettings')?.remove();q('settingsContent')?.insertAdjacentHTML('beforeend',settingsHtml());if(!q('generatorCallSettings'))q('appContent')?.insertAdjacentHTML('beforeend',settingsHtml());renderPreset();return r};
   window.generateCurrent=()=>generate(window.state.currentApp).catch(error=>window.toast(error.message));
   window.generateNovelCurrent=()=>generate('novel').catch(error=>window.toast(error.message));
@@ -213,5 +258,5 @@
     if(session?.parts?.length&&field){const value=session.parts.join('');window.state.currentOutput=value;window.state.currentPrompt=session.prompt;if(field.matches('textarea,input'))field.value=value;else{field.className='output';field.textContent=value}status(app,session.complete?'已恢复上次生成结果':running?'正在生成，已恢复当前内容':'已恢复未完成内容，可继续生成')}
     setTimeout(()=>{if(window.state.currentApp===app){refreshReferences();refreshMatchingControls(app)}},300);return result;
   };
-  window.qingliGeneratorRuntime={policy,setPolicy,run,request,parse,context,generate,names,presetText,parsePreset,refreshMatchingControls,get busy(){return running}};
+  window.qingliGeneratorRuntime={policy,setPolicy,run,request,parse,context,generate,names,presetText,parsePreset,requestMessages,importPreset,editPresetEntry,renderPreset,refreshMatchingControls,get busy(){return running}};
 })();

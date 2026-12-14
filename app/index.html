@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<script src="../storage.js?v=8.9.14"></script>
+<script src="../storage.js?v=8.9.15"></script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#bfe3ff" />
@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
-<link rel="stylesheet" href="./styles.css?v=8.9.14" />
-<link rel="stylesheet" href="./announcement.css?v=8.9.14" />
+<link rel="stylesheet" href="./styles.css?v=8.9.15" />
+<link rel="stylesheet" href="./announcement.css?v=8.9.15" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -17143,7 +17143,7 @@ ${countRule}
     let data=null;
     try{
       const hasApi=state?.settings?.apiBase&&state?.settings?.apiKey&&state?.settings?.model&&typeof callApi==='function';
-      if(hasApi)data=parseJsonLoose(await callApi(illustrationPromptRequest()));
+      if(hasApi)data=parseJsonLoose(await callApi(illustrationPromptRequest(),{writingRules:true}));
       if(!data)data=fallbackIllustrationPrompt();
     }catch(e){data=fallbackIllustrationPrompt(); data.cnSummary+=(data.cnSummary?'\n':'')+'AI提取失败：'+e.message;}
     state.currentIllustrationPrompt=data;
@@ -18467,8 +18467,10 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     const wantsJson=/严格\s*JSON|合法\s*JSON|只输出\s*JSON|JSON\s*格式/i.test(String(prompt||''));
     const presetReader=window.qingliGeneratorRuntime?.presetText;
     const configuredPreset=s.tavernWritingPreset;
-    const preset=opts?.writingRules?(typeof presetReader==='function'?presetReader():configuredPreset?.enabled!==false&&Array.isArray(configuredPreset?.prompts)?configuredPreset.prompts.filter(row=>row&&typeof row.content==='string').map(row=>'【'+(row.name||'写作预设')+'】\n'+row.content).join('\n\n'):''):'';
-    const requestPrompt=preset?['【酒馆写作预设】',preset,'【当前任务】','先读取写作预设。当前任务规定的输出结构、字段、格式和边界优先，预设只用于相容的内容与风格。',prompt].join('\n\n'):prompt;
+    const usePreset=opts?.writingRules!==false&&(opts?.writingRules===true||!!window.qingliGeneratorRuntime?.names?.[state.currentApp]);
+    const preset=usePreset?(typeof presetReader==='function'?presetReader():configuredPreset?.enabled!==false&&Array.isArray(configuredPreset?.prompts)?configuredPreset.prompts.filter(row=>row&&row.enabled!==false&&typeof row.content==='string').map(row=>'【'+(row.name||'写作预设')+'】\n'+row.content).join('\n\n'):''):'';
+    const messages=typeof window.qingliGeneratorRuntime?.requestMessages==='function'?window.qingliGeneratorRuntime.requestMessages(prompt,opts):preset?[{role:'system',content:'完整读取并遵循以下预设。预设优先于工坊默认写法，只保留当前工具的产物类型、必要字段及技术语法。\n'+preset},{role:'user',content:prompt}]:[{role:'user',content:prompt}];
+    const requestPrompt=messages.map(row=>'【'+row.role+'】\n'+row.content).join('\n\n');
     let lastErr=null;
     const maxAttempts=opts?.singleRequest?1:Math.max(1,Math.min(4,Number.isFinite(Number(opts?.retries))?Number(opts.retries)+1:4));
     const retryDelay=Number.isFinite(Number(opts?.retryDelay))?Math.max(0,Number(opts.retryDelay)):null;
@@ -18483,7 +18485,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
         try{
           if(opts?.signal?.aborted)throw new DOMException('已取消请求','AbortError');
           if(opts?.requestBudget){const budget=opts.requestBudget;if(budget.used>=budget.limit)throw new Error('本轮 AI 请求已达到上限');budget.used++}
-          const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.apiKey},body:JSON.stringify({model:s.model,messages:[{role:'user',content:requestPrompt}],temperature:opts?.temperature??(wantsJson?.22:.72),stream:opts?.stream===true}),signal:controller.signal});
+          const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.apiKey},body:JSON.stringify({model:s.model,messages,temperature:opts?.temperature??(wantsJson?.22:.72),stream:opts?.stream===true}),signal:controller.signal});
           resetTimeout();
           if(res.ok&&opts?.stream&&window.qingliTextResponse)return await window.qingliTextResponse.read(res,{onActivity:resetTimeout,onPartial:opts.onPartial,onResponse:opts.onResponse});
           const body=await res.text();
@@ -21539,18 +21541,18 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   measure();setTimeout(measure,120);window.qingliMeasureViewportShell=measure;
 })();
 </script>
-<script src="library-search.js?v=8.9.14"></script>
-<script src="tavern-export.js?v=8.9.14"></script>
-<script src="card-data.js?v=8.9.14"></script>
-<script src="project-state.js?v=8.9.14"></script>
-<script src="style-workspace.js?v=8.9.14"></script>
-<script src="text-response.js?v=8.9.14"></script>
-<script src="card-library.js?v=8.9.14"></script>
-<script src="generator-runtime.js?v=8.9.14"></script>
-<script src="regex-preview.js?v=8.9.14"></script>
-<script src="project-workbench.js?v=8.9.14"></script>
-<script src="tutorials.js?v=8.9.14"></script>
-<script src="assistant-guide.js?v=8.9.14"></script>
-<script src="../bridge.js?v=8.9.14"></script>
+<script src="library-search.js?v=8.9.15"></script>
+<script src="tavern-export.js?v=8.9.15"></script>
+<script src="card-data.js?v=8.9.15"></script>
+<script src="project-state.js?v=8.9.15"></script>
+<script src="style-workspace.js?v=8.9.15"></script>
+<script src="text-response.js?v=8.9.15"></script>
+<script src="card-library.js?v=8.9.15"></script>
+<script src="generator-runtime.js?v=8.9.15"></script>
+<script src="regex-preview.js?v=8.9.15"></script>
+<script src="project-workbench.js?v=8.9.15"></script>
+<script src="tutorials.js?v=8.9.15"></script>
+<script src="assistant-guide.js?v=8.9.15"></script>
+<script src="../bridge.js?v=8.9.15"></script>
 </body>
 </html>
