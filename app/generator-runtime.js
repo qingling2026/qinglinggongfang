@@ -21,9 +21,13 @@
   const signature=value=>{let hash=2166136261;for(const c of value){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619)}return (hash>>>0).toString(36)+':'+value.length};
   async function run(app,prompt,{onProgress=()=>{},onPartial=()=>{},signal,resume=false,sessionKey=app}={}){
     if(running)throw Error('已有内容生成任务正在执行');
-    const state=window.state,p=policy(app),key=signature(prompt);state.generatorSessions||={};
-    let session=state.generatorSessions[sessionKey];
-    if(!resume||session?.key!==key)session=state.generatorSessions[sessionKey]={key,prompt,parts:[],complete:false,createdAt:new Date().toISOString()};
+    const p=policy(app),key=signature(prompt);window.state.generatorSessions||={};
+    let session=window.state.generatorSessions[sessionKey];
+    if(!resume||session?.key!==key)session={key,prompt,parts:[],complete:false,createdAt:new Date().toISOString()};
+    // saveState migrates/clones the root state. Never retain that root across a
+    // request or save: publish the running session into the current owner.
+    const publish=()=>{(window.state.generatorSessions||={})[sessionKey]=session};
+    publish();
     running=true;let lastFinish='',count=0;
     try{
       session.complete=false;session.error='';
@@ -40,7 +44,7 @@
           const value=pendingPartial;
           const piece=value.replace(/\[\[QL_(?:MORE|DONE)\]\]/g,'');if(!piece)return;
           if(slot<0){slot=session.parts.length;session.parts.push(piece)}else session.parts[slot]=piece;
-          state.generatorSessions[sessionKey]=session;
+          publish();
           session.updatedAt=new Date().toISOString();onPartial(session.parts.join(''));
           lastPaint=performance.now();
           // Checkpoint only generation/project data, never rewrite the entire library per token.
@@ -52,7 +56,7 @@
         catch(error){
           if(typeof error.partialText==='string')pendingPartial=error.partialText;
           publishPartial();
-          session.complete=false;session.updatedAt=new Date().toISOString();save();await window.qingliProjectStore.flush();
+          session.complete=false;session.updatedAt=new Date().toISOString();publish();save();await window.qingliProjectStore.flush();
           const cancelled=signal?.aborted||error.name==='AbortError'&&!/signal is aborted|without reason/i.test(error.message||'');
           const transient=error.name==='TimeoutError'||/timeout|超时|未返回数据|连接提前结束|network|fetch|terminated|signal is aborted|without reason|429|50[0234]/i.test(error.message||'');
           if(!cancelled&&transient&&index+1<p.genMax){onProgress('接口中断，保留正文并使用第 '+(index+2)+'/'+p.genMax+' 次继续生成');continue}
@@ -63,16 +67,26 @@
         const ending=raw.trim().match(/\[\[QL_(MORE|DONE)\]\]$/)?.[1];
         const more=ending==='MORE'||finish==='length',done=ending==='DONE';
         const piece=raw.replace(/\[\[QL_(?:MORE|DONE)\]\]/g,'');
-        if(!piece.trim())throw Error('本次没有有效正文');
+        if(!piece.trim()){
+          // A forced minimum can ask an already finished document to continue.
+          // DONE without more prose acknowledges the accumulated document; it
+          // must not erase it or turn a successful opening into an empty error.
+          if(!done||!session.parts.join('').trim())throw Error('本次没有有效正文');
+          if(slot>=0)session.parts.splice(slot,1);
+          session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more;lastFinish=finish;
+          publish();onPartial(session.parts.join(''));save();await window.qingliProjectStore.flush();
+          if(session.complete)break;
+          continue;
+        }
         if(slot<0)session.parts.push(piece);else session.parts[slot]=piece;
-        state.generatorSessions[sessionKey]=session;
+        publish();
         session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more&&(done||finish!=='length');lastFinish=finish;
         onPartial(session.parts.join(''));save();await window.qingliProjectStore.flush();
         if(session.complete)break;
       }
-      session.calls=(session.calls||0)+count;session.finishReason=lastFinish;save();await window.qingliProjectStore.flush();
+      session.calls=(session.calls||0)+count;session.finishReason=lastFinish;publish();save();await window.qingliProjectStore.flush();
       return {text:session.parts.join(''),complete:session.complete,calls:count};
-    }catch(error){session.error=error.message;session.calls=(session.calls||0)+count;save();throw error}
+    }catch(error){session.error=error.message;session.calls=(session.calls||0)+count;publish();save();throw error}
     finally{running=false}
   }
   function generationPrompt(app){
@@ -83,18 +97,18 @@
     return window.buildPrompt();
   }
   async function generate(app,resume=false){
-    const state=window.state;if(!names[app])throw Error('不支持的生成器');
-    const prompt=resume&&state.generatorSessions?.[app]?.prompt||generationPrompt(app).replace(/每次(?:续写|生成)字数[：:]\s*[^\n]*字以内/g,'本次正文按情节需要完整展开，不设单次字数上限');
-    const field=app==='htmlgen'?q('htmlGenCode'):q('out');state.currentPrompt=prompt;
-    const show=value=>{const output=app==='htmlgen'?q('htmlGenCode'):q('out');if(state.currentApp===app&&output){if(output.matches('textarea,input'))output.value=value;else{output.className='output';output.textContent=value}}};
+    if(!names[app])throw Error('不支持的生成器');
+    const prompt=resume&&window.state.generatorSessions?.[app]?.prompt||generationPrompt(app).replace(/每次(?:续写|生成)字数[：:]\s*[^\n]*字以内/g,'本次正文按情节需要完整展开，不设单次字数上限');
+    const field=app==='htmlgen'?q('htmlGenCode'):q('out');window.state.currentPrompt=prompt;
+    const show=value=>{const output=app==='htmlgen'?q('htmlGenCode'):q('out');if(window.state.currentApp===app&&output){if(output.matches('textarea,input'))output.value=value;else{output.className='output';output.textContent=value}}};
     try{
-      const result=await run(app,prompt,{resume,onProgress:value=>{if(state.currentApp!==app)return;q('generatorRunStatus')?.remove();const s=document.createElement('p');s.id='generatorRunStatus';s.textContent=value;field?.before(s)},onPartial:value=>{if(state.currentApp===app){state.currentOutput=value;show(value)}}});
-      if(state.currentApp===app)state.currentOutput=result.text;
-      if(app==='stylegen')state.styleWorkspaceOutput=result.text;
-      if(app==='htmlgen'&&state.currentApp===app){window.saveHtmlGenDraft?.();window.refreshHtmlGenPreview?.()}
-      save();if(state.currentApp===app)show(result.text);status(app,result.complete?'生成完成，调用 '+result.calls+' 次':'内容已保留，仍有未完成部分，可继续生成。');
+      const result=await run(app,prompt,{resume,onProgress:value=>{if(window.state.currentApp!==app)return;q('generatorRunStatus')?.remove();const s=document.createElement('p');s.id='generatorRunStatus';s.textContent=value;field?.before(s)},onPartial:value=>{if(window.state.currentApp===app){window.state.currentOutput=value;show(value)}}});
+      if(window.state.currentApp===app)window.state.currentOutput=result.text;
+      if(app==='stylegen')window.state.styleWorkspaceOutput=result.text;
+      if(app==='htmlgen'&&window.state.currentApp===app){window.saveHtmlGenDraft?.();window.refreshHtmlGenPreview?.()}
+      save();if(window.state.currentApp===app)show(result.text);status(app,result.complete?'生成完成，调用 '+result.calls+' 次':'内容已保留，仍有未完成部分，可继续生成。');
       if(result.complete)await window.qingliProjects?.autoSave(app);
-      if(state.currentApp===app&&app==='novel'&&state.settings.novelGraphs?.enabled&&state.settings.novelGraphs.autoUpdate)await window.qingliUpdateNovelGraphs?.(true);
+      if(window.state.currentApp===app&&app==='novel'&&window.state.settings.novelGraphs?.enabled&&window.state.settings.novelGraphs.autoUpdate)await window.qingliUpdateNovelGraphs?.(true);
       return result.text;
     }catch(error){status(app,'生成未完成：'+error.message+'。已返回的正文已保留。');throw error}
   }

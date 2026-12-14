@@ -236,6 +236,12 @@ try{
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.state.library.length`),state.libraryCount);
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.qingliProjects.store().projects.length`),0,'project database is scoped per host user');
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.localStorage.getItem('persistent-test')`),null);
+    const outputCases=fs.readFileSync(path.join(root,'tests/generation-output-regressions.js'),'utf8');
+    console.log('Output completeness regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(outputCases)})`));
+    for(const filename of ['assistant-output-regressions.js','all-output-regressions.js']){
+        const cases=fs.readFileSync(path.join(root,'tests',filename),'utf8');
+        console.log(filename+':',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(cases)})`));
+    }
     const regressionCases=fs.readFileSync(path.join(root,'tests/generation-regressions.js'),'utf8');
     console.log('Community generation regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(regressionCases)})`));
     const previewCases=fs.readFileSync(path.join(root,'tests/regex-preview-regressions.js'),'utf8');

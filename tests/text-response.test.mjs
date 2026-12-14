@@ -23,3 +23,30 @@ test('Provider JSON fallback and streaming errors remain meaningful',async()=>{
  assert.equal(await read(Response.json({choices:[{message:{content:'兼容正文'}}]})),'兼容正文');
  await assert.rejects(read(response(event({error:{message:'额度不足'}}))),/额度不足/);
 });
+
+test('assistant completion appends length-limited content and closes existing tags',async()=>{
+ let calls=0;
+ const result=await window.qingliTextResponse.complete('写完整回复',{maxCalls:3,request:async(prompt,options)=>{
+  calls++;assert(options.stream);assert.equal(options.retries,0);assert(options.singleRequest);
+  if(calls===2)assert(prompt.includes('[CHAT]第一段'));
+  options.onResponse({finishReason:calls===1?'length':'stop'});
+  return calls===1?'[CHAT]第一段':'第二段[/CHAT]';
+ }});
+ assert.equal(calls,2);assert.equal(result.text,'[CHAT]第一段第二段[/CHAT]');assert(result.complete);
+});
+
+test('assistant keeps a disconnected stream within the configured request limit',async()=>{
+ let calls=0;
+ const result=await window.qingliTextResponse.complete('完整回复',{maxCalls:2,request:async()=>{
+  calls++;const error=new Error('连接提前结束');error.partialText=calls===1?'已收到的正文':'';throw error;
+ }});
+ assert.equal(calls,2);assert.equal(result.text,'已收到的正文');assert.equal(result.complete,false);
+});
+
+test('assistant completion-only continuation retains prior prose',async()=>{
+ let calls=0;
+ const result=await window.qingliTextResponse.complete('回复',{request:async(prompt,options)=>{
+  calls++;options.onResponse({finishReason:calls===1?'length':'stop'});return calls===1?'完整正文':'[[QL_DONE]]';
+ }});
+ assert.equal(calls,2);assert.equal(result.text,'完整正文');assert(result.complete);
+});
