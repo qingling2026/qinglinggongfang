@@ -238,6 +238,8 @@ try{
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.localStorage.getItem('persistent-test')`),null);
     const fusionCases=fs.readFileSync(path.join(root,'tests/fusion-stream-regressions.js'),'utf8');
     console.log('Fusion stream regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(fusionCases)})`));
+    const fusionFormatCases=fs.readFileSync(path.join(root,'tests/fusion-format-regressions.js'),'utf8');
+    console.log('Fusion format regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(fusionFormatCases)})`));
     const presetCases=fs.readFileSync(path.join(root,'tests/writing-preset-regressions.js'),'utf8');
     console.log('Writing preset regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(presetCases)})`));
     const outputCases=fs.readFileSync(path.join(root,'tests/generation-output-regressions.js'),'utf8');
