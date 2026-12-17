@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<script src="../storage.js?v=8.9.17"></script>
+<script src="../storage.js?v=8.9.18"></script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#bfe3ff" />
@@ -11,8 +11,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
-<link rel="stylesheet" href="./styles.css?v=8.9.17" />
-<link rel="stylesheet" href="./announcement.css?v=8.9.17" />
+<script src="compatibility.js?v=8.9.18"></script>
+<script src="worldbook-import.js?v=8.9.18"></script>
+<link rel="stylesheet" href="./styles.css?v=8.9.18" />
+<link rel="stylesheet" href="./announcement.css?v=8.9.18" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -1579,6 +1581,8 @@ function decodeTextSmart(buf){
     if(u8[0]===0xFE && u8[1]===0xFF) return decodeWithLabel(buf,'utf-16be');
   }
   if(u8.length>=3 && u8[0]===0xEF && u8[1]===0xBB && u8[2]===0xBF) return decodeWithLabel(buf,'utf-8');
+  // Valid UTF-8 is authoritative; a language-frequency guess can corrupt Chinese JSON.
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(error){}
   const labels=['utf-8','gb18030','gbk','big5','utf-16le'];
   let best='', bestScore=-Infinity, bestLabel='';
   labels.forEach(label=>{
@@ -2923,6 +2927,7 @@ function libraryResults(){
 function selectAllLibraryResults(){state.librarySelectedIds=libraryResults().map(item=>item.id);renderLibrary()}
 function clearLibrarySelection(){state.librarySelectedIds=[];renderLibrary()}
 function renderLibrary(){
+  window.qingliWorldBookImport?.repair(state.library);
   const labels={all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合',worldbook:'世界书',style:'文风',novel:'小说',beauty:'美化',skill:'Skills'};
   const types=['projectpack','all','worldbook','user','character','npc','ensemble','story','greeting','regex','memory','novel','style','integrated','beauty','skill'];
   const importTypes=['projectpack','story','user','character','npc','ensemble','integrated','worldbook','greeting','regex','memory','style','novel','beauty','skill'];
@@ -2974,9 +2979,10 @@ function deleteItem(id){if(confirm('确定删除？')){state.library=state.libra
 function safeFileTitle(name){return (name||'本地导入资料').replace(/\.(json|md|txt|docx?|html?)$/i,'')}
 function normalizeImportedItem(obj,type,fileName){
   const now=new Date().toISOString();
-  const fullContent=obj.fullContent||obj.output||obj.content||obj.text||obj.markdown||JSON.stringify(obj,null,2);
-  const title=extractGeneratedTitleFromOutput(fullContent,obj.type||type)||obj.title||obj.name||safeFileTitle(fileName)||('本地导入_'+new Date().toLocaleString());
-  return {id:obj.id||uid(type),type:obj.type||type,title,sourceApp:obj.sourceApp||'本地导入',summary:obj.summary||summarize(fullContent),fullContent,prompt:obj.prompt||'',snapshot:obj.snapshot||((obj.app||APPS[type])?obj:{app:type,type,title,output:fullContent,form:{},tags:{},refs:[null,null,null,null,null],prompt:obj.prompt||''}),createdAt:obj.createdAt||now,updatedAt:now};
+  const fullContent=obj.fullContent||obj.output||obj.content||obj.text||obj.markdown||JSON.stringify(obj,null,2),book=window.qingliWorldBookImport?.describe(fullContent);
+  const itemType=book?'worldbook':obj.type||type;
+  const title=book?(book.title||obj.title||safeFileTitle(fileName)||'酒馆世界书'):extractGeneratedTitleFromOutput(fullContent,itemType)||obj.title||obj.name||safeFileTitle(fileName)||('本地导入_'+new Date().toLocaleString());
+  return {id:obj.id||uid(itemType),type:itemType,title,sourceApp:obj.sourceApp||'本地导入',summary:book?book.summary:obj.summary||summarize(fullContent),fullContent,prompt:obj.prompt||'',snapshot:obj.snapshot||((obj.app||APPS[type])?obj:{app:itemType,type:itemType,title,output:fullContent,form:{},tags:{},refs:[null,null,null,null,null],prompt:obj.prompt||''}),createdAt:obj.createdAt||now,updatedAt:now};
 }
 async function importTypedFiles(e){
   const files=[...(e.target.files||[])]; if(!files.length)return;
@@ -2985,7 +2991,7 @@ async function importTypedFiles(e){
     try{
       const text=await readLocalDocText(f);
       if(/\.json$/i.test(f.name)){
-        const data=JSON.parse(text); const arr=Array.isArray(data)?data:[data];
+        const data=JSON.parse(text.replace(/^\uFEFF/,'')); const arr=Array.isArray(data)?data:[data];
         added.push(...arr.map(x=>normalizeImportedItem(x,type,f.name)));
       }else{
         const clean=htmlToPlainText(text).trim();
@@ -3072,15 +3078,15 @@ function saveSettingsForm(){state.settings.apiBase=$('set_apiBase')?.value.trim(
 async function testSettingsApi(){saveSettingsForm();try{await callApi('请只回复：连接成功');toast('API 连接成功')}catch(e){toast(e.message)}}
 async function fetchModels(){saveSettingsForm();const s=state.settings;if(!s.apiBase||!s.apiKey)return toast('请先填写 API Base 和 Key');try{const res=await fetch(s.apiBase.replace(/\/$/,'')+'/models',{headers:{'Authorization':'Bearer '+s.apiKey}});if(!res.ok)throw new Error('拉取失败：'+res.status);const j=await res.json();state.settings.models=(j.data||[]).map(x=>x.id).sort();saveState();renderSettings();toast('模型已拉取')}catch(e){toast(e.message)}}
 function saveWorldBookToLibrary(){saveSettingsForm();const c=[state.settings.globalWorldBook||'', ...((state.settings.worldBooks||[]).map((x,i)=>`【世界书文件${i+1}｜${x.title}】\n${x.content}`))].filter(Boolean).join('\n\n');if(!c)return toast('世界书为空');state.library.unshift({id:uid('wb'),type:'worldbook',title:'全局世界书_'+new Date().toLocaleString(),sourceApp:'设置中心',summary:summarize(c),fullContent:c,prompt:'',snapshot:{app:'settings',type:'worldbook',title:'全局世界书',output:c},createdAt:new Date().toISOString()});saveState();toast('已保存为世界书资料')}
-function importWorldBookClick(){$('importWorldBookFiles').click()}
+function importWorldBookClick(){$('importWorldBookFiles').accept='.json,.doc,.docx,.txt,.md,.html,.htm';$('importWorldBookFiles').click()}
 async function importWorldBookFiles(e){
   const files=[...(e.target.files||[])]; if(!files.length)return; saveSettingsForm(); let added=0;
-  for(const f of files){try{const text=htmlToPlainText(await readLocalDocText(f)).trim(); if(text){state.settings.worldBooks.unshift({id:uid('wbfile'),title:safeFileTitle(f.name),content:text,createdAt:new Date().toISOString()}); added++;}}catch(err){toast('世界书导入失败：'+f.name+'｜'+err.message)}}
+  for(const f of files){try{const raw=(await readLocalDocText(f)).trim(),book=window.qingliWorldBookImport?.describe(raw),text=book?book.text:htmlToPlainText(raw).trim(); if(text||book){state.settings.worldBooks.unshift({id:uid('wbfile'),title:book?.title||safeFileTitle(f.name),content:text,sourceJson:book?raw:undefined,createdAt:new Date().toISOString()}); added++;}}catch(err){toast('世界书导入失败：'+f.name+'｜'+err.message)}}
   saveState();renderSettings();toast('已导入 '+added+' 个世界书文件'); e.target.value='';
 }
 function viewWorldBook(id){const wb=(state.settings.worldBooks||[]).find(x=>x.id===id); if(wb)alert(wb.title+'\n\n'+wb.content)}
 function deleteWorldBook(id){if(confirm('确定删除这个世界书文件？')){state.settings.worldBooks=(state.settings.worldBooks||[]).filter(x=>x.id!==id);saveState();renderSettings();}}
-function saveImportedWorldBookToLibrary(id){const wb=(state.settings.worldBooks||[]).find(x=>x.id===id); if(!wb)return; state.library.unshift({id:uid('worldbook'),type:'worldbook',title:wb.title,sourceApp:'本地世界书',summary:summarize(wb.content),fullContent:wb.content,prompt:'',snapshot:{app:'settings',type:'worldbook',title:wb.title,output:wb.content},createdAt:new Date().toISOString()}); saveState(); toast('已存入资料库')}
+function saveImportedWorldBookToLibrary(id){const wb=(state.settings.worldBooks||[]).find(x=>x.id===id); if(!wb)return; const fullContent=wb.sourceJson||wb.content,book=window.qingliWorldBookImport?.describe(fullContent);state.library.unshift({id:uid('worldbook'),type:'worldbook',title:wb.title,sourceApp:'本地世界书',summary:book?.summary||summarize(wb.content),fullContent,prompt:'',snapshot:{app:'settings',type:'worldbook',title:wb.title,output:fullContent},createdAt:new Date().toISOString()}); saveState(); toast('已存入资料库')}
 function savePrefPreset(){saveSettingsForm();const name=$('prefPresetName')?.value.trim()||('偏好预设_'+new Date().toLocaleString());const content=state.settings.defaultPrefs||'';if(!content)return toast('当前偏好为空');state.settings.prefPresets.unshift({id:uid('pref'),name,content,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});state.settings.activePrefPresetId=state.settings.prefPresets[0].id;saveState();renderSettings();toast('已保存偏好预设')}
 function applyPrefPreset(){const id=$('prefPresetSelect')?.value;if(!id)return toast('请选择一个预设');const p=(state.settings.prefPresets||[]).find(x=>x.id===id);if(!p)return;state.settings.defaultPrefs=p.content;state.settings.activePrefPresetId=id;saveState();renderSettings();toast('已应用偏好预设')}
 function deletePrefPreset(){const id=$('prefPresetSelect')?.value;if(!id)return toast('请选择一个预设');if(confirm('确定删除这个偏好预设？')){state.settings.prefPresets=(state.settings.prefPresets||[]).filter(x=>x.id!==id);if(state.settings.activePrefPresetId===id)state.settings.activePrefPresetId='';saveState();renderSettings();}}
@@ -20144,9 +20150,9 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
  let timer=null,pressed=null;
  const begin=event=>{if(event.button!==undefined&&event.button!==0)return;const row=event.target&&event.target.closest&&event.target.closest('#assistantChat .qx2Message');if(!row||event.target.closest('.qx2FileCard button'))return;pressed=row;timer=setTimeout(()=>{const id=messageIdFor(pressed);if(id)window.qx2ToggleMessageSelection(id);try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}timer=null},520)};
  const end=()=>{if(timer){clearTimeout(timer);timer=null}pressed=null};
- const decorate=()=>{const selected=new Set(selection()),chat=document.getElementById('assistantChat');if(chat){chat.classList.toggle('qx2Selecting',selected.size>0);[...chat.querySelectorAll('.qx2Message')].forEach(row=>{const id=messageIdFor(row);row.classList.toggle('qx2Selected',selected.has(id))})}document.querySelectorAll('.qx2SelectBar').forEach(item=>item.remove());const thread=document.querySelector('.qx2Thread');if(thread&&selected.size){const bar=document.createElement('div');bar.className='qx2SelectBar';bar.innerHTML='<span>已选 '+selected.size+' 条消息</span><div class="qx2SelectBarActions"><button type="button">取消</button><button type="button" class="qx2Delete">删除</button></div>';const buttons=bar.querySelectorAll('button');buttons[0].onclick=window.qx2CancelMessageSelection;buttons[1].onclick=window.qx2DeleteSelectedMessages;thread.appendChild(bar)}};
+ const decorate=()=>{const chat=document.getElementById('assistantChat'),valid=new Set(messages().map(message=>message.id)),ids=selection().filter(id=>valid.has(id));if(ids.length!==selection().length)data().selectedMessageIds=ids;const selected=new Set(ids);if(chat){chat.classList.toggle('qx2Selecting',selected.size>0);[...chat.querySelectorAll('.qx2Message')].forEach(row=>{const id=messageIdFor(row);row.classList.toggle('qx2Selected',selected.has(id))})}const thread=document.querySelector('.qx2Thread');let bar=thread&&thread.querySelector('.qx2SelectBar');if(!thread||!selected.size){document.querySelectorAll('.qx2SelectBar').forEach(item=>item.remove());return}if(!bar){bar=document.createElement('div');bar.className='qx2SelectBar';bar.innerHTML='<span></span><div class="qx2SelectBarActions"><button type="button">取消</button><button type="button" class="qx2Delete">删除</button></div>';const buttons=bar.querySelectorAll('button');buttons[0].onclick=window.qx2CancelMessageSelection;buttons[1].onclick=window.qx2DeleteSelectedMessages;thread.appendChild(bar)}const label='已选 '+selected.size+' 条消息',counter=bar.querySelector('span');if(counter.textContent!==label)counter.textContent=label};
  document.addEventListener('pointerdown',begin,true);document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);document.addEventListener('pointermove',end,true);
- const root=document.getElementById('appContent');if(root&&window.MutationObserver)new MutationObserver(()=>queueMicrotask(decorate)).observe(root,{childList:true,subtree:true});decorate();
+ let selectionFrame=0;const root=document.getElementById('appContent');if(root&&window.MutationObserver)new MutationObserver(()=>{if(!selectionFrame)selectionFrame=requestAnimationFrame(()=>{selectionFrame=0;decorate()})}).observe(root,{childList:true,subtree:true});decorate();
  })();
  </script>
  <style id="qingli-v105-chat-finish-styles">
@@ -21541,18 +21547,18 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   measure();setTimeout(measure,120);window.qingliMeasureViewportShell=measure;
 })();
 </script>
-<script src="library-search.js?v=8.9.17"></script>
-<script src="tavern-export.js?v=8.9.17"></script>
-<script src="card-data.js?v=8.9.17"></script>
-<script src="project-state.js?v=8.9.17"></script>
-<script src="style-workspace.js?v=8.9.17"></script>
-<script src="text-response.js?v=8.9.17"></script>
-<script src="card-library.js?v=8.9.17"></script>
-<script src="generator-runtime.js?v=8.9.17"></script>
-<script src="regex-preview.js?v=8.9.17"></script>
-<script src="project-workbench.js?v=8.9.17"></script>
-<script src="tutorials.js?v=8.9.17"></script>
-<script src="assistant-guide.js?v=8.9.17"></script>
-<script src="../bridge.js?v=8.9.17"></script>
+<script src="library-search.js?v=8.9.18"></script>
+<script src="tavern-export.js?v=8.9.18"></script>
+<script src="card-data.js?v=8.9.18"></script>
+<script src="project-state.js?v=8.9.18"></script>
+<script src="style-workspace.js?v=8.9.18"></script>
+<script src="text-response.js?v=8.9.18"></script>
+<script src="card-library.js?v=8.9.18"></script>
+<script src="generator-runtime.js?v=8.9.18"></script>
+<script src="regex-preview.js?v=8.9.18"></script>
+<script src="project-workbench.js?v=8.9.18"></script>
+<script src="tutorials.js?v=8.9.18"></script>
+<script src="assistant-guide.js?v=8.9.18"></script>
+<script src="../bridge.js?v=8.9.18"></script>
 </body>
 </html>

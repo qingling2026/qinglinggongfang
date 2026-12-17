@@ -244,7 +244,7 @@ try{
     console.log('Writing preset regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(presetCases)})`));
     const outputCases=fs.readFileSync(path.join(root,'tests/generation-output-regressions.js'),'utf8');
     console.log('Output completeness regressions:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(outputCases)})`));
-    for(const filename of ['assistant-output-regressions.js','all-output-regressions.js']){
+    for(const filename of ['assistant-output-regressions.js','all-output-regressions.js','startup-worldbook-selection.js']){
         const cases=fs.readFileSync(path.join(root,'tests',filename),'utf8');
         console.log(filename+':',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(cases)})`));
     }

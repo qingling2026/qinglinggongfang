@@ -47,7 +47,7 @@
     const source=batchSource(),session=state().batchCharacterSessions?.[batchKey(source)];
     const people=session?.people||[];
     list.textContent=message||(session?people.length+' 位角色 · 已扫描 '+session.offset+'/'+source.length+' 字':'尚未扫描当前原文');
-    out.replaceChildren();out.classList.toggle('placeholder',!people.length);
+    out.textContent='';out.classList.toggle('placeholder',!people.length);
     for(const person of people){
       const row=document.createElement('details'),name=document.createElement('summary'),editor=document.createElement('textarea'),save=document.createElement('button');
       name.textContent=person.name;editor.setAttribute('aria-label',person.name+'档案');editor.value=person.content;

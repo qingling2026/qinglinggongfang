@@ -84,9 +84,9 @@
       const surface=root.attachShadow({mode:'open'}),base=document.createElement('style');
       base.textContent=':host{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;overflow-x:auto}*{box-sizing:border-box}div,section,article,details,img,video,svg{max-width:100%}pre,table{max-width:100%;overflow:auto}p{white-space:pre-wrap;line-height:1.8}';surface.append(base);
       for(const style of fragment.head.querySelectorAll('style'))surface.append(style.cloneNode(true));
-      surface.append(...fragment.body.childNodes);target.replaceChildren(root);
+      surface.append(...fragment.body.childNodes);target.textContent='';target.appendChild(root);
       if(!/<[a-z][\w-]*(?:\s|>)/i.test(source)){
-        surface.replaceChildren(base);
+        surface.textContent='';surface.appendChild(base);
         for(const paragraph of source.split(/\n\s*\n/)){const p=document.createElement('p');p.textContent=paragraph;surface.append(p)}
       }
     }
@@ -162,7 +162,7 @@
     }
     addEventListener('load',measure);addEventListener('resize',measure);
     addEventListener('message',event=>{if(event.source===parent&&event.data?.token===token&&event.data?.type==='measure')measure()});
-    new ResizeObserver(measure).observe(document.documentElement);
+    if(window.ResizeObserver)new ResizeObserver(measure).observe(document.documentElement);
     addEventListener('error',event=>send('error',{message:event.message}));
     window.__qingliPreviewAction=(text,mode)=>{send('action',{text:String(text),mode});return Promise.resolve({text,simulated:true})};
     const copy=value=>{send('copy',{text:String(value)});return Promise.resolve()};
