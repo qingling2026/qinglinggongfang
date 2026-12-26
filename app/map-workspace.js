@@ -59,6 +59,14 @@
     if(window.qingliSaveBlob)return window.qingliSaveBlob(name,'image/svg+xml',blob);
     const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
   }
+  function saved(item){
+    const panel=q('mapPreviewPanel');if(!panel)return;
+    let receipt=q('mapSavedReceipt');if(!receipt){receipt=document.createElement('p');receipt.id='mapSavedReceipt';receipt.setAttribute('role','status');panel.prepend(receipt)}
+    receipt.textContent='已保存到资料库 · 地图：'+item.title+' ';
+    const open=document.createElement('button');open.type='button';open.className='action';open.textContent='查看已保存地图';
+    open.onclick=()=>{window.openApp('library');window.qingliOpenLibraryDocument(item.id)};receipt.append(open);
+    window.toast('已保存到资料库 · 地图：'+item.title);
+  }
   function render(app){
     if(app!=='map')return;const out=q('out');if(!out)return;
     if(!q('mapPreviewPanel')){current=null;lastRaw='';const panel=document.createElement('section');panel.id='mapPreviewPanel';panel.className='mapPreviewPanel';panel.innerHTML='<header><h3>地图预览</h3><span>地点与路线的相对布局，可编辑后保存</span></header><div class="btns"><button type="button" class="action" data-map-refresh>更新预览</button><button type="button" class="action green" data-map-download>下载 SVG 地图</button><label>缩放<input type="range" min="70" max="200" step="10" value="100" aria-label="地图缩放"></label></div><p id="mapPreviewStatus" role="status">等待生成地图</p><div id="mapPreviewCanvas" class="mapPreviewCanvas"></div><details><summary>地点用途与条件</summary><div id="mapLocationList"></div></details><details><summary>编辑地图数据</summary><p class="small">调整地点名称、相对坐标和连线。应用后更新当前结果；保存到资料库后保留。</p><textarea id="mapDataEditor" spellcheck="false" aria-label="地图展示数据"></textarea><button type="button" class="action" data-map-apply>应用修改并预览</button></details>';
@@ -66,5 +74,5 @@
     }
     if(observed!==out){observer?.disconnect();observed=out;let frame=0;observer=new MutationObserver(()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;refresh()})});observer.observe(out,{childList:true,characterData:true,subtree:true})}refresh();
   }
-  window.qingliMapWorkspace={parse,validate,svg,render,refresh,apply,download};
+  window.qingliMapWorkspace={parse,validate,svg,render,refresh,apply,download,saved};
 })();

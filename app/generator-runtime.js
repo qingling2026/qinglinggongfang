@@ -182,9 +182,7 @@
   async function importPreset(file){
     if(!file)return;
     try{
-      const prompts=parsePreset(JSON.parse(await file.text()));
-      if(!prompts.length)throw Error('预设里没有可读取的条目');
-      window.state.settings.tavernWritingPreset={name:file.name,prompts,enabled:true,schemaVersion:2};save();renderPreset();
+      importPresetValue(JSON.parse(await file.text()),file.name);
     }catch(error){window.toast('无法导入酒馆预设：'+error.message)}
   }
   function managePreset(remove=false){
@@ -192,6 +190,11 @@
     if(!preset)return;
     if(remove)delete settings.tavernWritingPreset;else preset.enabled=preset.enabled===false;
     save();renderPreset();
+  }
+  function importPresetValue(value,name='酒馆当前预设'){
+    const prompts=parsePreset(value);if(!prompts.length)throw Error('预设里没有可读取的条目');
+    window.state.settings.tavernWritingPreset={name,prompts,enabled:true,schemaVersion:2};save();renderPreset();
+    return {name,entries:prompts.length};
   }
   let presetEditTimer;
   function savePresetEdits(){clearTimeout(presetEditTimer);save()}
@@ -211,7 +214,7 @@
   }
   function renderPreset(){
     q('tavernPresetSettings')?.remove();
-    const anchor=q('generatorCallSettings');if(!anchor)return;
+    const anchor=q('tavernConsolePresetMount')||q('generatorCallSettings');if(!anchor)return;
     anchor.insertAdjacentHTML('afterend','<section class="card blue" id="tavernPresetSettings"><div class="title">酒馆写作预设</div><p class="small">生成前完整读取开启的条目并遵循。预设优先于工坊默认写法，目标生成器的产物类型、必要字段和技术语法保持。每次修改自动保存，下一次请求即使用当前内容。</p><p id="tavernPresetInfo" class="small"></p><label>导入酒馆预设 JSON<input type="file" accept=".json,application/json"></label><div class="btns"><button type="button" class="action" data-toggle></button><button type="button" class="action" data-remove>移除预设</button></div><p class="small" data-legacy></p><div class="writingPresetEntries"></div><details class="writingPresetEffective"><summary>查看当前生效的完整正文</summary><pre id="tavernPresetEffective"></pre></details></section>');
     const panel=q('tavernPresetSettings'),preset=window.state.settings.tavernWritingPreset;
     if(preset)presetInfo();else q('tavernPresetInfo').textContent='尚未导入预设。导入后可逐条查看、修改和开关。';
@@ -265,5 +268,5 @@
     if(session?.parts?.length&&field){const value=session.parts.join('');window.state.currentOutput=value;window.state.currentPrompt=session.prompt;if(field.matches('textarea,input'))field.value=value;else{field.className='output';field.textContent=value}status(app,session.complete?'已恢复上次生成结果':running?'正在生成，已恢复当前内容':'已恢复未完成内容，可继续生成')}
     setTimeout(()=>{if(window.state.currentApp===app){refreshReferences();refreshMatchingControls(app)}},300);return result;
   };
-  window.qingliGeneratorRuntime={policy,setPolicy,run,request,parse,context,generate,names,presetText,parsePreset,requestMessages,importPreset,editPresetEntry,renderPreset,refreshMatchingControls,get busy(){return running}};
+  window.qingliGeneratorRuntime={policy,setPolicy,run,request,parse,context,generate,names,presetText,parsePreset,requestMessages,importPreset,importPresetValue,editPresetEntry,renderPreset,refreshMatchingControls,get busy(){return running}};
 })();

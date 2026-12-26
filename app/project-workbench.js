@@ -172,6 +172,17 @@
   function applyDraftState(app,draft){
     if(!draft)return;
     const state=window.state;
+    // Older versions could copy the previous app's shared result into a fresh map draft.
+    // Only repair a provable duplicate of another app; retain the displaced copy.
+    if(app==='map'&&trim(draft.output)&&!draft.output.includes('[MAP_DATA]')){
+      const foreign=Object.entries(store().independentDrafts||{}).find(([key,value])=>key!==app&&value?.output===draft.output)
+        ||Object.entries(state.generatorSessions||{}).find(([key,value])=>key!==app&&value?.parts?.join('')===draft.output);
+      if(foreign){
+        const recoveries=store().draftRecoveries||=[];
+        if(!recoveries.some(row=>row.app===app&&row.output===draft.output))recoveries.push({app,sourceApp:foreign[0],output:draft.output,createdAt:now()});
+        draft.output=draft.session?.parts?.join('')||'';draft.prompt=draft.session?.prompt||'';
+      }
+    }
     Object.assign(state,clone(draft.state||{}));
     window.qingliGenerationOptions?.restore(app,draft.contentOptions);
     if(draft.special)store().drafts[app]=clone(draft.special);
@@ -188,6 +199,7 @@
     window.renderRefViews?.();
     const out=q('out');
     if(out&&draft.output){out.classList.remove('placeholder');out.textContent=draft.output}
+    if(app==='map')window.qingliMapWorkspace?.refresh();
   }
   function resetGenerator(app){
     const state=window.state;
@@ -869,19 +881,26 @@
     finally{savingProjectResult=false}
   }
   function projectGenerationPending(){return store().handoff?.targetApp===window.state.currentApp&&(runtime().busy||savingProjectResult)}
+  function savedMapReceipt(app,item){
+    if(app==='map'&&window.state.currentApp===app){window.state.libraryFilter='map';window.state.libraryQuery='';save();window.qingliMapWorkspace?.saved(item)}
+    return item;
+  }
   for(const name of saveNames){const base=window[name];if(typeof base!=='function')continue;window[name]=async function(){
     const app=window.state.currentApp,h=store().handoff,session=window.state.generatorSessions?.[app];
     if(runtime().busy)throw Error('内容仍在生成，请等待本次请求结束再保存');
     const output=app==='novel'?window.getNovelFullText():app==='htmlgen'?q('htmlGenCode')?.value:app==='stylegen'?window.state.styleWorkspaceOutput:window.state.currentOutput;
     const generationStatus=session?.complete===false?'partial':'complete';
-    if(h?.targetApp===app&&trim(output)){const same=lib().find(item=>item.projectId===h.projectId&&item.projectTaskId===h.taskId&&body(item)===output);if(same){same.generationStatus=generationStatus;await attachSaved(same,h);return same}}
+    if(h?.targetApp===app&&trim(output)){const same=lib().find(item=>item.projectId===h.projectId&&item.projectTaskId===h.taskId&&body(item)===output);if(same){same.generationStatus=generationStatus;await attachSaved(same,h);return savedMapReceipt(app,same)}}
     if(h?.targetApp===app&&trim(output)){
       const draft=lib().find(item=>item.projectId===h.projectId&&item.projectTaskId===h.taskId&&item.generationStatus==='partial');
-      if(draft){const previous=clone(draft);Object.assign(draft,{fullContent:output,summary:output.slice(0,150),generationStatus,updatedAt:now()});try{await attachSaved(draft,h)}catch(error){Object.assign(draft,previous);throw error}return draft}
+      if(draft){const previous=clone(draft);Object.assign(draft,{fullContent:output,summary:output.slice(0,150),generationStatus,updatedAt:now()});try{await attachSaved(draft,h)}catch(error){Object.assign(draft,previous);throw error}return savedMapReceipt(app,draft)}
     }
     const ids=new Set(lib().map(item=>item.id)),result=await base.apply(this,arguments),added=lib().filter(item=>!ids.has(item.id));
     const item=(result?.id&&lib().find(row=>row.id===result.id))||added.find(row=>body(row)===output);
-    if(item){item.generationStatus=generationStatus;if(h?.targetApp===app)await attachSaved(item,h);else await persist(item);return item}return result;
+    if(item){
+      item.generationStatus=generationStatus;if(h?.targetApp===app)await attachSaved(item,h);else await persist(item);
+      return savedMapReceipt(app,item);
+    }return result;
   }}
   const previousOpen=window.openApp;
   window.openApp=function(app){
@@ -894,8 +913,10 @@
       captureCurrentDraft();
       data.handoff=null;
       if(previous)resetGenerator(previous.targetApp);
-      if(targets.includes(app)&&data.independentDrafts?.[app]){
-        resetGenerator(app);applyDraftState(app,data.independentDrafts[app]);
+      if(targets.includes(app)){
+        // A shared output is never a fallback for a generator with no own draft.
+        window.state.currentOutput='';window.state.currentPrompt='';currentRefs=Array(5).fill(null);
+        if(data.independentDrafts?.[app]){resetGenerator(app);applyDraftState(app,data.independentDrafts[app])}
       }
       save();
     }
@@ -905,6 +926,7 @@
     const draft=!openingTask&&data.independentDrafts?.[app];if(draft)restoreDraft(app,draft);
     if(openingTask||store().handoff?.targetApp===app)insertHandoff();
     if(targets.includes(app)){insertClear(app);setTimeout(()=>insertResultClear(app),0)}
+    if(app==='settings')window.qingliAppUpdates?.render();
     return result;
   };
   const oldGoHome=window.goHome;window.goHome=function(){
@@ -916,7 +938,7 @@
   function launchers(){
     const grid=q('appGrid');if(!grid)return;
     for(const [app,icon]of [['greeting','✉️'],['regex','🧷'],['map','🗺️']]){if(grid.querySelector('[data-app="'+app+'"]'))continue;const el=document.createElement('button');el.className='appCard';el.dataset.app=app;el.setAttribute('onclick',`openApp('${app}')`);el.innerHTML=`<div class="appIcon blue" data-default-icon="${icon}">${icon}</div><div class="appName">${labels[app]}生成器</div><div class="appDesc">项目素材与独立创作</div><div class="appBadge">新功能</div>`;grid.appendChild(el)}
-    const order=['tutorial','tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','novel','htmlgen','map'];
+    const order=['tutorial','tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','map','novel','htmlgen'];
     const cards=[...grid.children].filter(el=>el.classList.contains('appCard'));
     const key=el=>el.dataset.app||el.getAttribute('onclick')?.match(/openApp\(['"]([^'"]+)/)?.[1]||'';
     const rank=el=>{const index=order.indexOf(key(el));return index<0?order.length:index};

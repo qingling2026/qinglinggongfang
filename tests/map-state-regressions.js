@@ -1,0 +1,50 @@
+(async()=>{
+  const q=id=>document.getElementById(id),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),check=(v,m)=>{if(!v)throw Error(m)},results=[];
+  await qingliWaitForState();closeAnnouncement();window.confirm=()=>true;
+  const P=qingliProjects,M=qingliMapWorkspace;
+  if(window.__optimizationResume){
+    openApp('map');await pause(650);
+    check(state.currentOutput.includes('地图隔离尾标')&&!state.currentOutput.includes('角色独立尾标'),'map output changed after reload');
+    check(q('mapNeed').value==='地图独立需求','map needs changed after reload');
+    const saved=state.library.find(row=>row.type==='map'&&row.fullContent.includes('地图隔离尾标'));
+    check(saved&&(await qingliLibraryPersistenceV26.getAll()).some(row=>row.id===saved.id),'map missing from durable library');
+    openApp('library');await pause(150);setLibraryFilter('map');check(libraryResults().some(row=>row.id===saved.id),'map category cannot find saved map');
+    results.push('map draft, preview and saved map remain isolated after refresh');return {results,bookId:saved.id,savedMarker:'地图隔离尾标'};
+  }
+  goHome();await pause(150);
+  const launcherIds=[...document.querySelectorAll('#appGrid .appCard')].map(node=>node.dataset.app||node.getAttribute('onclick')?.match(/openApp\(['"]([^'"]+)/)?.[1]);
+  check(launcherIds.indexOf('map')+1===launcherIds.indexOf('novel'),'map launcher must be immediately before novel');
+  openApp('settings');await pause(150);check(!q('apkUpdateSettings'),'browser must not show native update controls');
+  let checked=0,obtained=0;window.QingliAndroid={checkForUpdates:()=>checked++,getUpdate:()=>obtained++,getAppVersion:()=> '8.9.23',getUpdateStatus:()=> '尚未检查更新'};
+  qingliAppUpdates.render();qingliAppUpdates.render();check(document.querySelectorAll('#apkUpdateSettings').length===1,'updater settings duplicated');
+  const buttons=q('apkUpdateSettings').querySelectorAll('button');buttons[0].click();buttons[1].click();qingliAppUpdates.status('发现新版本');
+  check(checked===1&&obtained===1&&q('apkUpdateStatus').textContent==='发现新版本','native update controls do not dispatch or reflect status');delete window.QingliAndroid;
+  results.push('map precedes novel; native update settings are optional, idempotent and dispatch both actions');
+  openApp('character');await pause(650);
+  state.currentOutput='资料名称：角色旧结果\n角色串入检测标记';q('out').className='output';q('out').textContent=state.currentOutput;saveState();goHome();
+  openApp('map');await pause(650);
+  const initial={output:state.currentOutput,display:q('out').textContent};
+  goHome();const data=P.store();data.independentDrafts.map={fields:{},tags:{},refs:[],state:{},output:data.independentDrafts.character.output,prompt:'串入旧提示词'};
+  openApp('map');await pause(650);
+  check(!state.currentOutput&&!q('out').textContent.includes('角色串入检测标记')&&data.draftRecoveries.some(row=>row.app==='map'&&row.output.includes('角色串入检测标记')),'old contaminated map draft not recovered safely');
+  const raw='资料名称：隔离测试地图\n地图隔离尾标\n[MAP_DATA]\n'+JSON.stringify({schema:'qingli.map/v1',title:'隔离测试地图',nodes:[{id:'start',label:'入口',x:20,y:50}],edges:[],regions:[]})+'\n[/MAP_DATA]';
+  q('mapName').value='隔离测试地图';q('mapNeed').value='地图独立需求';state.currentOutput=raw;q('out').textContent=raw;state.generatorSessions||={};state.generatorSessions.map={app:'map',parts:[raw],prompt:'地图需求',complete:true};M.refresh();
+  state.libraryFilter='character';state.libraryQuery='没有地图的旧搜索';await saveCurrentToLibrary();
+  const saved=state.library.find(row=>row.type==='map'&&row.fullContent.includes('地图隔离尾标'));
+  check(q('mapSavedReceipt')?.textContent.includes(saved.title),'missing map save receipt');q('mapSavedReceipt').querySelector('button').click();await pause(150);
+  check(state.currentApp==='library'&&document.querySelector('.libraryViewer main pre')?.textContent.includes('地图隔离尾标'),'saved-map button did not open saved document');document.querySelector('.libraryViewer')?.remove();
+  openApp('library');await pause(150);
+  const save={exists:!!saved,persisted:saved&&(await qingliLibraryPersistenceV26.getAll()).some(row=>row.id===saved.id),visible:saved&&libraryResults().some(row=>row.id===saved.id),filter:state.libraryFilter,query:state.libraryQuery};
+  check(!initial.output.includes('角色串入检测标记')&&!initial.display.includes('角色串入检测标记')&&save.exists&&save.persisted&&save.visible,'map reproduction '+JSON.stringify({initial,save}));
+  results.push('fresh map does not inherit another generator output, saved map is durable and immediately visible');
+  openApp('character');await pause(600);state.currentOutput='资料名称：角色独立结果\n角色独立尾标';q('out').textContent=state.currentOutput;
+  openApp('map');await pause(650);check(state.currentOutput===raw&&q('out').textContent.includes('地图隔离尾标')&&!q('out').textContent.includes('角色独立尾标'),'switching back restores another app output');
+  check(q('mapNeed').value==='地图独立需求'&&document.querySelector('#mapPreviewCanvas svg'),'map draft or diagram lost after switching');
+  q('pwResultClear').click();await pause(100);openApp('character');await pause(600);openApp('map');await pause(650);
+  check(!state.currentOutput&&!q('out').textContent.includes('角色独立尾标')&&!q('mapPreviewCanvas').querySelector('svg'),'cleared map result comes back from stale draft or session');
+  state.currentOutput=raw;q('out').textContent=raw;M.refresh();saveState();goHome();openApp('map');await pause(650);
+  check(state.currentOutput===raw&&document.querySelector('#mapPreviewCanvas svg'),'map diagram not restored on return');
+  await qingliLibraryPersistenceV26.persistLibrary();await qingliProjectStore.flush();
+  results.push('generator switching, result-only clearing and map preview restoration preserve each app data');
+  return {results,resume:true};
+})()

@@ -55,7 +55,7 @@
                 const abort=()=>controller.abort(signal?.reason||new DOMException('已取消生成','AbortError'));if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});activeFetches.add(controller);
                 const finish=()=>{activeFetches.delete(controller);signal?.removeEventListener('abort',abort)};
                 try{
-                    const messages=Array.isArray(body.messages)?await request('prepare',{messages:body.messages},controller.signal):body.messages;
+                    const messages=Array.isArray(body.messages)?await request('prepare',{messages:body.messages,usePreset:!window.state.settings.tavernWritingPreset},controller.signal):body.messages;
                     const response=await nativeFetch(input,{...options,signal:controller.signal,body:JSON.stringify({...body,messages})});
                     response.qingliFinish=finish;
                     for(const name of ['text','json','arrayBuffer','blob']){const read=response[name].bind(response);response[name]=async(...args)=>{try{return await read(...args)}finally{finish()}}}

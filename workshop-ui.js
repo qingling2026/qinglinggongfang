@@ -11,6 +11,12 @@ export async function renderConsole({ execute, launcher }) {
         <section data-panel="settings" class="qtc-panel" role="tabpanel"><div class="qtc-panel-heading"><div><h3>生成器设置</h3><p>控制酒馆当前预设是否用于工坊生成，以及皊咪快捷入口。</p></div></div><section class="qtc-setting-row"><div><b>酒馆当前预设</b><p data-preset-name>正在读取当前预设…</p><small>开启后，使用酒馆当前连接运行生成器时会带入启用的预设提示段。</small></div><label class="qtc-toggle"><input type="checkbox" data-use-preset><span>挂载为生成器预设</span></label></section><section class="qtc-setting-row"><div><b>皊咪悬浮球</b><p>显示可拖动的皊咪头像；点击后直接打开皊咪聊天。</p></div><label class="qtc-toggle"><input type="checkbox" data-floating-enabled><span>开启悬浮球</span></label></section><pre data-settings-output aria-live="polite">设置与酒馆同步。</pre></section>
       </main>`;
     document.body.append(root);
+    const settingsPanel=root.querySelector('[data-panel="settings"]');
+    settingsPanel.querySelector('.qtc-panel-heading p').textContent='导入预设后可逐条编辑、启用或关闭；与工坊设置中心共用一份预设。';
+    settingsPanel.querySelector('.qtc-setting-row small').textContent='未导入工坊预设时，跟随此开关读取酒馆当前预设；导入后使用下方可编辑副本，避免关闭的条目又被重复带入。';
+    const presetImport=document.createElement('section');presetImport.className='qtc-preset-import';
+    presetImport.innerHTML='<button type="button" class="qtc-primary" data-import-current-preset>导入酒馆当前预设</button><p class="small">也可以在下方上传预设 JSON。编辑只修改工坊副本，不改动酒馆原预设。</p><div id="tavernConsolePresetMount"></div>';
+    settingsPanel.querySelector('.qtc-setting-row').after(presetImport);window.qingliGeneratorRuntime.renderPreset();
     root.querySelector('[data-panel="read"] .qtc-panel-heading p').textContent='角色卡导入为创作项目，按整本世界书、全部开场白、全部正则归档。条目在书内编辑，可按需另存。可同时挂载外部世界书；重复导入保留已有修改。';
     root.querySelector('[data-save-selected]').textContent='导入所选资料 / 创建项目';
     root.querySelector('[data-panel="export"] .qtc-panel-heading p').textContent='角色卡只能选择项目组合包，并为每张上传封面；开场白、世界书与正则分别写入正确字段。导出世界书会保留条目设置。';
@@ -74,7 +80,7 @@ export async function renderConsole({ execute, launcher }) {
         status('[data-export-output]',results.map(item=>item.result?'已导出《'+item.title+'》：'+(item.result.name||item.result.avatar||'酒馆已确认'):'导出《'+item.title+'》失败：'+item.error).join('\n')+`\n\n完成 ${succeeded} 项，失败 ${results.length-succeeded} 项。`);
         return {succeeded,failed:results.length-succeeded};
     }
-    root.querySelector('[data-close]').onclick=()=>root.remove();
+    root.querySelector('[data-close]').onclick=()=>{root.remove();if(window.state.currentApp==='settings')window.qingliGeneratorRuntime.renderPreset()};
     root.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>{root.querySelectorAll('[data-tab],[data-panel]').forEach(node=>node.classList.remove('active'));button.classList.add('active');out('[data-panel="'+button.dataset.tab+'"]').classList.add('active');if(button.dataset.tab==='export')refreshLibrary();});
     out('[data-refresh-host]').onclick=event=>run(event.currentTarget,refreshHostLists,'[data-read-output]').catch(()=>{});
     out('[data-save-selected]').onclick=event=>run(event.currentTarget,saveSelected,'[data-read-output]').catch(()=>{});
@@ -86,6 +92,11 @@ export async function renderConsole({ execute, launcher }) {
     try{const config=await launcher?.get?.();preset.checked=!!config?.usePreset;floating.checked=!!config?.enabled;out('[data-preset-name]').textContent=config?.presetName?'当前预设：'+config.presetName:'未获取到酒馆当前预设名称';status('[data-settings-output]','酒馆设置已同步。');}catch(error){status('[data-settings-output]','读取酒馆设置失败：'+error.message);}
     const saveSettings=async()=>{preset.disabled=true;floating.disabled=true;try{const config=await launcher?.set?.({usePreset:preset.checked,enabled:floating.checked});status('[data-settings-output]',`已保存：预设${config?.usePreset?'已挂载':'未挂载'}；皊咪悬浮球${config?.enabled?'已开启':'已关闭'}。`);}catch(error){status('[data-settings-output]','设置保存失败：'+error.message);}finally{preset.disabled=false;floating.disabled=false;}};
     preset.onchange=saveSettings;floating.onchange=saveSettings;
+    out('[data-import-current-preset]').onclick=event=>run(event.currentTarget,async()=>{
+        const source=await launcher.preset();
+        const result=window.qingliGeneratorRuntime.importPresetValue(source,source.name);
+        status('[data-settings-output]','已导入《'+result.name+'》全部 '+result.entries+' 个条目，可逐条编辑与开关。');
+    },'[data-settings-output]').catch(()=>{});
     await refreshHostLists();
     return root;
 }

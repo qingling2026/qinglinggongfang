@@ -226,5 +226,5 @@ export async function install(connection){
 
 async function openConsole(){
     const {renderConsole}=await import('./workshop-ui.js');
-    return renderConsole({adapter,execute,library,person,escape,GENERATORS,save,launcher:{get:()=>adapter.request('launcher.get'),set:enabled=>adapter.request('launcher.set',{enabled})}});
+    return renderConsole({adapter,execute,library,person,escape,GENERATORS,save,launcher:{get:()=>adapter.request('launcher.get'),preset:()=>adapter.request('launcher.preset'),set:payload=>adapter.request('launcher.set',payload)}});
 }

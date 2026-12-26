@@ -128,10 +128,29 @@ try{
     await evaluate(`window.hostContext.chatCompletionSettings.prompts[0].content='动态更新的预设规则'`);
     await evaluate(`document.querySelector('iframe').contentWindow.qingliV86.robustCallApi('更新测试',{singleRequest:true})`);
     assert(JSON.stringify(independentCalls.at(-1)).includes('动态更新的预设规则'));
+    await evaluate(`document.querySelector('iframe').contentWindow.qingliWorkshopController.openConsole()`);
+    await evaluate(`(()=>{const d=document.querySelector('iframe').contentDocument;d.querySelector('.qingli-tavern-console [data-tab="settings"]').click();d.querySelector('[data-import-current-preset]').click()})()`);
+    await waitFor(`document.querySelector('iframe').contentDocument.querySelectorAll('[data-preset-entry]').length===2`);
+    assert(await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow,d=w.document,p=w.state.settings.tavernWritingPreset;return p.prompts.length===2&&p.prompts[1].enabled===false&&d.querySelector('[data-preset-entry="1"]')})()`),'console import retains disabled host entries');
+    await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow,d=w.document,first=d.querySelector('[data-preset-entry="0"]'),second=d.querySelector('[data-preset-entry="1"]');const content=second.querySelector('textarea');content.value='LOCAL_EDITED_PRESET';content.dispatchEvent(new w.Event('input',{bubbles:true}));content.dispatchEvent(new w.Event('change',{bubbles:true}));const off=first.querySelector('input[type=checkbox]'),on=second.querySelector('input[type=checkbox]');off.click();on.click()})()`);
+    await evaluate(`document.querySelector('iframe').contentWindow.qingliGeneratorRuntime.request('检查预设副本',{writingRules:true})`);
+    const localPresetRequest=JSON.stringify(independentCalls.at(-1));
+    assert(localPresetRequest.includes('LOCAL_EDITED_PRESET')&&!localPresetRequest.includes('动态更新的预设规则')&&!localPresetRequest.includes('不得读取的禁用预设'),'edited local preset takes effect without reinjecting disabled host rules');
+    await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;w.document.getElementById('tavernPresetSettings').querySelector('[data-toggle]').click()})()`);
+    await evaluate(`document.querySelector('iframe').contentWindow.qingliGeneratorRuntime.request('停用预设验证',{writingRules:true})`);
+    assert(!JSON.stringify(independentCalls.at(-1)).includes('LOCAL_EDITED_PRESET')&&!JSON.stringify(independentCalls.at(-1)).includes('动态更新的预设规则'),'disabling local preset does not silently fall back to the host preset');
+    await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;w.document.getElementById('tavernPresetSettings').querySelector('[data-toggle]').click()})()`);
+    for(const width of [360,1440]){
+      await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700});
+      assert(await evaluate(`(()=>{const d=document.querySelector('iframe').contentDocument,body=d.querySelector('.qtc-body'),panel=d.getElementById('tavernPresetSettings');body.scrollTop=body.scrollHeight;return panel.scrollWidth<=panel.clientWidth+1&&body.scrollHeight>body.clientHeight&&body.scrollWidth<=body.clientWidth+1})()`),'preset console scroll and width '+width);
+    }
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await evaluate(`document.querySelector('iframe').contentDocument.querySelector('.qingli-tavern-console [data-close]').click()`);
+    console.log('Console preset import retains all entries; edits/toggles change actual custom-model requests without host duplication; mobile/desktop scrolling passed');
     const plannerFallback=await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow,old=window.mockGenerate;window.mockGenerate=async prompt=>{window.mockCalls.push(prompt);return '这不是 JSON';};try{w.qx2OpenChat('default');w.document.getElementById('assistantInput').value='你能不能读取酒馆的全局世界书？';await w.qx2Send();const log=w.state.assistantData.messages.default;return log.at(-1).text;}finally{window.mockGenerate=old;}})()`);
     assert(plannerFallback.includes('可以，本咪已经读取酒馆书目。'));assert(plannerFallback.includes('原世界书'));assert(!plannerFallback.includes('工具规划未返回有效 JSON'));
     console.log('Custom model dispatch, preserved Tavern context and host storage isolation passed');
-    const expectedOrder=['tutorial','tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','novel','htmlgen'];
+    const expectedOrder=['tutorial','tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','map','novel'];
     assert.deepEqual(await evaluate(`(()=>{const d=document.querySelector('iframe').contentDocument;return [...d.querySelectorAll('#appGrid>.appCard')].filter(el=>!el.hidden&&el.style.display!=='none'&&el.dataset.app!=='storyhub'&&!/^(storyHubCard|storyHubCardV7)$/.test(el.id)).map(el=>el.dataset.app||el.getAttribute('onclick')?.match(/openApp\\(['"]([^'"]+)/)?.[1]).slice(0,14)})()`),expectedOrder,'plugin launcher order');
 
     await evaluate(`document.querySelector('.qw-assets-toggle').click()`);
@@ -169,9 +188,9 @@ try{
     assert.equal(await evaluate('window.hostContext.characters.length'),1);
     console.log('Character/worldbook copies and explicit new host assets passed; originals preserved');
     await waitFor(`window.hostContext.extensionSettings.qingli_workshop.mode==='independent'`);
-    assert.equal(await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;Object.assign(w.state.settings,{apiBase:location.origin+'/mock/v1',apiKey:'independent-test',model:'test'});return w.qingliV86.robustCallApi('独立接口测试',{singleRequest:true});})()`),'independent reply');
-    assert(JSON.stringify(independentCalls.at(-1)).includes('星海港口'));assert(JSON.stringify(independentCalls.at(-1)).includes('动态更新的预设规则'));
-    console.log('Independent API also receives current preset and global worldbook context');
+    assert.equal(await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow;Object.assign(w.state.settings,{apiBase:location.origin+'/mock/v1',apiKey:'independent-test',model:'test'});return w.qingliV86.robustCallApi('独立接口测试',{singleRequest:true,writingRules:true});})()`),'independent reply');
+    assert(JSON.stringify(independentCalls.at(-1)).includes('星海港口'));assert(JSON.stringify(independentCalls.at(-1)).includes('LOCAL_EDITED_PRESET'));
+    console.log('Independent API also receives edited local preset and global worldbook context');
     assert(await evaluate(`(async()=>{const w=document.querySelector('iframe').contentWindow,c=new w.AbortController(),signal=c.signal;let added=0,removed=0;const add=signal.addEventListener.bind(signal),remove=signal.removeEventListener.bind(signal);signal.addEventListener=(...args)=>{added++;return add(...args)};signal.removeEventListener=(...args)=>{removed++;return remove(...args)};const r=await w.fetch(location.origin+'/mock/v1/chat/completions',{method:'POST',body:JSON.stringify({model:'sse-test',messages:[{role:'user',content:'流式测试'}],stream:true}),signal});return await w.qingliTextResponse.read(r)==='插件流式正文'&&added===removed;})()`),'plugin streaming finishes and removes cancellation listeners');
 
     for(const app of ['character','npc']){
@@ -228,6 +247,7 @@ try{
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.localStorage.getItem('persistent-test')`),'saved');
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.state.library.length`),expectedLibraryCount);
     assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.state.settings.model`),'test','custom model configured inside workshop survives reload');
+    assert(await evaluate(`document.querySelector('iframe').contentWindow.state.settings.tavernWritingPreset.prompts.some(row=>row.content==='LOCAL_EDITED_PRESET'&&row.enabled)`),'console preset edits persist across reload');
     assert.equal(await evaluate(`window.mockCalls.length`),0,'never dispatches to Tavern current model');
     assert(await evaluate(`(()=>{const w=document.querySelector('iframe').contentWindow;return w.qingliProjects.store().projects.some(p=>p.stSource?.avatar==='test.png'&&p.materialIds.filter(id=>w.state.library.some(i=>i.id===id&&i.groupedCardMaterial)).length===3)})()`),'three grouped card materials persist across reload');
     const previousScope=await evaluate(`window.hostContext.extensionSettings.qingli_workshop.scope`);

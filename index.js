@@ -157,8 +157,8 @@ async function worldNames() {
 async function globalWorldModule() {
     return import(new URL('../../../../scripts/world-info.js', base).href);
 }
-async function readContext() {
-    const snapshot = await collectTavernContext(ctx(), settings(), globalWorldModule);
+async function readContext(overrides={}) {
+    const snapshot = await collectTavernContext(ctx(), {...settings(),...overrides}, globalWorldModule);
     const output = dialog?.querySelector('[data-context-summary]');
     if (output) output.textContent = '预设：' + (snapshot.preset.name || '未读取') + ' · ' + snapshot.preset.parts.length + ' 个提示段；全局世界书：' + snapshot.books.length + ' 本';
     return snapshot;
@@ -278,6 +278,13 @@ async function onMessage(event) {
             post({ kind: 'response', id: data.id, ok: true, value: { enabled: !!settings().floatingBallEnabled, usePreset: settings().usePreset } });
             return;
         }
+        if (data.method === 'launcher.preset') {
+            const context=ctx(),source=context.chatCompletionSettings;
+            const name=context.getPresetManager?.().getSelectedPresetName?.()||'酒馆当前预设';
+            const system=context.powerUserSettings?.sysprompt;
+            const value=Array.isArray(source?.prompts)?{prompts:source.prompts,prompt_order:source.prompt_order}:{prompts:[{identifier:'main',name:system?.name||name,content:system?.content||'',enabled:system?.enabled!==false},{identifier:'post_history',name:'历史后提示词',content:system?.post_history||'',enabled:system?.enabled!==false}]};
+            post({ kind:'response',id:data.id,ok:true,value:{name,...value} });return;
+        }
         if (data.method === 'tool') {
             if (!tavernService) throw new Error('酒馆工具服务尚未初始化');
             const value = await tavernService.execute(data.payload?.tool, data.payload?.args || {});
@@ -287,7 +294,7 @@ async function onMessage(event) {
         if (data.method!=='prepare') throw new Error('文本生成请使用自定义模型');
         if (!Array.isArray(data.payload?.messages) || !data.payload.messages.length) throw new Error('生成提示词为空');
         const messages = data.payload.messages.map(message => ({ role: ['system','user','assistant'].includes(message.role) ? message.role : 'user', content: String(message.content || '') }));
-        const value = prepareMessages(messages, await readContext(), ctx());
+        const value = prepareMessages(messages, await readContext(data.payload.usePreset===false?{usePreset:false}:{}), ctx());
         post({ kind: 'response', id: data.id, ok: true, value });
     } catch (error) { post({ kind: 'response', id: data.id, ok: false, error: { name: error.name, message: error.message } }); }
 }
@@ -322,7 +329,7 @@ function buildDialog() {
       <footer class="qw-status" data-status role="status">正在加载工坊…</footer>
     </section>`;
     frame = dialog.querySelector('iframe');
-    const url = new URL('app/index.html', base); url.searchParams.set('qingliScope', settings().scope); url.searchParams.set('bridgeToken', token); url.searchParams.set('v', '8.9.22');
+    const url = new URL('app/index.html', base); url.searchParams.set('qingliScope', settings().scope); url.searchParams.set('bridgeToken', token); url.searchParams.set('v', '8.9.23');
     frame.src = url.href;
     const independentFields = { apiBase: dialog.querySelector('[data-independent-base]'), apiKey: dialog.querySelector('[data-independent-key]'), model: dialog.querySelector('[data-independent-model]') };
     const paintIndependent = () => { const saved = settings().independent || {}; independentFields.apiBase.value = saved.apiBase || ''; independentFields.apiKey.value = saved.apiKey || ''; independentFields.model.value = saved.model || ''; };
@@ -384,7 +391,7 @@ export function onEnable() {
     const settingsContainer = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (settingsContainer && !document.getElementById('qingli-workshop-settings')) {
         const node = document.createElement('div'); node.id = 'qingli-workshop-settings'; node.className = 'extension_container';
-        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.19 · 工坊 4.7（8.9.22）</small></div></div>';
+        node.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>清皊角色工坊</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><button type="button" class="menu_button qw-open-button"><i class="fa-solid fa-book-open"></i> 打开角色工坊</button><small>扩展 0.2.20 · 工坊 4.7（8.9.23）</small></div></div>';
         node.querySelector('button').onclick = open; settingsContainer.appendChild(node);
     }
     const menu = document.getElementById('extensionsMenu');
