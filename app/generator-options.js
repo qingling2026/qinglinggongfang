@@ -1,8 +1,8 @@
 (function(){
   'use strict';
   const q=id=>document.getElementById(id),clone=value=>structuredClone(value),text=value=>String(value??'').trim();
-  const scoped=new Set(['world','character','user','npc','ensemble','story']);
-  const names={world:'世界观',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',integrated:'综合',novel:'小说',stylegen:'文风',beauty:'美化',htmlgen:'HTML',greeting:'开场白',regex:'正则'};
+  const scoped=new Set(['world','character','user','npc','ensemble','story','map']);
+  const names={world:'世界观',map:'地图',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',integrated:'综合',novel:'小说',stylegen:'文风',beauty:'美化',htmlgen:'HTML',greeting:'开场白',regex:'正则'};
   const state=()=>window.state;
   function options(app){return (state().generatorContentOptions||={})[app]||={minWords:'',maxWords:'',disabledLayers:[],payoffEnabled:true,payoffNeed:''}}
   function layerKey(box){return box.dataset.tagGroup||box.id}
@@ -76,18 +76,14 @@
       for(const box of rows()){const key=layerKey(box);if(existing.has(key))continue;existing.add(key);const item=document.createElement('label'),field=document.createElement('input'),caption=document.createElement('span');field.type='checkbox';field.dataset.layerKey=key;caption.textContent=label(app,key);field.onchange=()=>setLayer(app,key,field.checked);item.append(field,caption);list.append(item)}
       refreshLayers(app);
     }
-    if(app==='story'&&!q('storyPayoffBlock')){
-      const panel=document.createElement('section');panel.id='storyPayoffBlock';panel.className='card blue generationPayoff';
-      panel.innerHTML='<div class="title">剧情爽点与情绪回报</div><label class="generationCheck"><input id="storyPayoffEnabled" type="checkbox">结合主支线设计爽点</label><p class="small">把压抑、期待、选择、付出和回报连进剧情因果，安排兑现、反转与余波，避免独立堆砌打脸桥段。</p><label>爽点偏好 / 需要避免的安排<textarea id="storyPayoffNeed" placeholder="例如：靠准备与选择赢得认可；感情回报循序渐进，不要强行降智或无代价逆转。"></textarea></label>';
-      const settings=options(app);panel.querySelector('input').checked=settings.payoffEnabled!==false;panel.querySelector('textarea').value=settings.payoffNeed||'';
-      panel.querySelector('input').onchange=event=>update(app,'payoffEnabled',event.target.checked);panel.querySelector('textarea').onchange=event=>update(app,'payoffNeed',event.target.value);
-      q('generationOptions').after(panel);
+    if(app==='story'&&options(app).payoffNeed){
+      const field=q('tagCustom_story_payoffTypes');
+      if(field&&!text(field.value))field.value=options(app).payoffNeed;
     }
   }
   function sync(app=state().currentApp){
     if(!q('generationOptions')||!names[app])return;
     for(const [id,key]of [['generationMinWords','minWords'],['generationMaxWords','maxWords']])if(q(id))options(app)[key]=q(id).value;
-    if(app==='story'&&q('storyPayoffNeed')){options(app).payoffNeed=q('storyPayoffNeed').value;options(app).payoffEnabled=q('storyPayoffEnabled').checked}
   }
   function selected(app){
     return rows().filter(box=>enabled(app,layerKey(box))).map(box=>{
@@ -102,7 +98,7 @@
     if(!scoped.has(app))return apply(app,previousBuild.apply(this,arguments));
     const cfg=APPS[app],settings=state().settings,all=[...new Set(rows().map(layerKey))],included=all.filter(key=>enabled(app,key)),excluded=all.filter(key=>!enabled(app,key));
     const fields=cfg.fields.map(([id,caption])=>caption+'：'+(q(id)?.value||''));
-    const purpose={world:'生成纯世界设定与可复用世界书素材，不生成角色卡或小说正文。',character:'生成完整、具体、有生活逻辑的角色资料，保留用户指定的人设、关系和边界。',user:'生成 USER 自身的代入人设，身份与关系服从挂载世界。',npc:'生成服务当前故事缺口的 NPC 资料。数量和详略按用户要求；身份、信息、出场与回收要有因果，不擅自创造世界之外的能力。',ensemble:'生成有独立动机、差异和关系网的群像资料。人数按表单要求，每位成员分别展开当前开启的分层，不把成员写成工具。',story:'生成能支撑后续写作的剧情规划，人物选择推动事件，冲突与转折有铺垫，主支线、伏笔和关系变化相互关联。'}[app];
+    const purpose={world:'生成纯世界设定与可复用世界书素材，不生成角色卡或小说正文。',map:'生成与引用世界观及剧情一致的地图设定和空间布局，支持大世界、国家区域、城镇校园、建筑内部、副本秘境与异域。地点必须有相对方位与可达路线，资源、生物、势力地位、规则和能量服从已挂载设定，不凭空引入冲突的新体系。副本或秘境说明进入、探索、补给、危机和退出的空间条件。',character:'生成完整、具体、有生活逻辑的角色资料，保留用户指定的人设、关系和边界。',user:'生成 USER 自身的代入人设，身份与关系服从挂载世界。',npc:'生成服务当前故事缺口的 NPC 资料。数量和详略按用户要求；身份、信息、出场与回收要有因果，不擅自创造世界之外的能力。',ensemble:'生成有独立动机、差异和关系网的群像资料。人数按表单要求，每位成员分别展开当前开启的分层，不把成员写成工具。',story:'生成能支撑后续写作的剧情规划，人物选择推动事件，冲突与转折有铺垫，主支线、伏笔和关系变化相互关联。'}[app];
     const sections=[
       '【当前工具】'+names[app]+'生成器\n'+purpose,
       '【全局世界书】\n'+[settings.globalWorldBook,...(settings.worldBooks||[]).map(book=>book.content)].filter(Boolean).join('\n\n'),
@@ -112,7 +108,8 @@
       '【本轮分层范围】\n只展开已开启的内容分层：'+(included.map(key=>label(app,key)).join('、')||'无；仅按主要需求生成基础资料')+'。\n已关闭：'+(excluded.map(key=>label(app,key)).join('、')||'无')+'。关闭项不生成标题、详情或补充，不因旧默认写法重新补回。已引用的事实仍用于一致性校验，不等于要求展开关闭项。',
       '【已开启分层与标签】\n'+selected(app),
       app==='ensemble'?'【成员独立要求】\n'+window.roleSlotsText():'',
-      app==='story'&&options(app).payoffEnabled!==false?'【爽点设计必须融入剧情因果】\n'+(options(app).payoffNeed||'按需求和人物处境选择合适的情绪回报。')+'\n围绕主线阶段标出：此前期待/压抑、人物目标和选择、铺垫/资源与代价、兑现事件、读者情绪变化、关系或世界状态的后果、下一阶段的新问题。标明对应剧情节点，短中长期回报错落安排。不要孤立罗列套路，不靠无铺垫外挂或对手降智兑现。':'',
+      app==='story'&&included.some(key=>window.qingliStoryMapCatalog?.storyKeys.includes(key))?'【爽点与起伏分层的使用】\n把已开启分层及所选标签落实到对应剧情节点。形成期待与压力、人物选择和代价、兑现或反转、状态变化与余波的因果链；短中长期起伏错落安排。只展开已开启的相关分层，不孤立堆砌套路，不靠无铺垫外挂或对手降智兑现。':'',
+      app==='map'?'【地图展示数据】\n先输出清晰可读的地图资料正文，末尾附一份与正文一致的完整地图数据供程序绘图。用 [MAP_DATA] 和 [/MAP_DATA] 包住严格 JSON，不加代码围栏。结构为 {"schema":"qingli.map/v1","title":"地图名","nodes":[{"id":"唯一ID","label":"地点名","x":0到100的数字,"y":0到100的数字,"kind":"settlement|site|resource|danger|energy|landmark","summary":"用途及条件"}],"edges":[{"from":"已有地点ID","to":"已有地点ID","label":"路线与耗时","danger":false}],"regions":[{"label":"区域名","x":0到100,"y":0到100,"width":1到100,"height":1到100,"color":"#六位十六进制颜色"}],"legend":["比例或图例说明"]}。坐标是相对布局、上北下南左西右东；相邻与路线符合正文，不能有连到不存在地点的边，不凭空增加引用资料已有地点的连接。至少给出用户所需的主要地点并确保无意外孤岛；封闭空间或断路可按真实规则明确标注。展示数据不替代正文。':'',
       '【输出要求】\n开头单独写“资料名称：具体名称”。按需求、引用资料和已开启分层组织清晰的正文，避免重复标签、空话和同质人物。只输出当前工具的产物，不用聊天说明冒充结果。信息不足时保留合理不确定性；用户未要求的额外板块不强行追加。多次调用承接同一篇正文。'
     ];
     return apply(app,sections.filter(Boolean).join('\n\n'));

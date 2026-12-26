@@ -38,8 +38,8 @@
       openApp(app);R.setPolicy(app,'genMax',1);R.setPolicy(app,'genMin',1);
       if(['greeting','regex'].includes(app)){if(app==='regex')P.switchRegexMode('recurring');q('pwGenNeed').value='生成适合雨夜书店的完整内容';if(app==='greeting')q('pwGreetingCount').value='1';await P.generateSpecial(app)}else await R.generate(app);
     }
-    check(requests===13&&new Set(observed).size===13,'some generator did not make a real preset-bearing request');
-    results.push('all 13 generator HTTP requests carry full enabled preset text in original roles/order plus the narrow output-format contract');
+    check(requests===Object.keys(R.names).length&&new Set(observed).size===Object.keys(R.names).length,'some generator did not make a real preset-bearing request');
+    results.push('all '+Object.keys(R.names).length+' generator HTTP requests carry full enabled preset text in original roles/order plus the narrow output-format contract');
     app='illustration';openApp(app);const imagePlan=await qingliExtractIllustrationPrompt();check(imagePlan.positive==='quiet bookshop, original scene','illustration text planning dropped preset or fell back locally');
     results.push('illustration text planning also receives mounted writing rules while preserving its JSON prompt format');
     app='stylegen';openApp(app);await R.request('提取当前原文中可以确认的角色资料');

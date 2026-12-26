@@ -2,7 +2,7 @@
   'use strict';
   document.documentElement.classList.add('qingliGeneratorRuntime');
   const text=v=>String(v??'').trim(),q=id=>document.getElementById(id);
-  const names={world:'世界观',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',integrated:'综合',novel:'小说',stylegen:'文风',beauty:'美化',htmlgen:'HTML',greeting:'开场白',regex:'正则'};
+  const names={world:'世界观',map:'地图',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',integrated:'综合',novel:'小说',stylegen:'文风',beauty:'美化',htmlgen:'HTML',greeting:'开场白',regex:'正则'};
   let running=false;
   function policy(app){
     const stored=window.state.settings.generatorCalls?.[app]||{},single=['character','beauty','htmlgen','regex','greeting'].includes(app);
@@ -245,7 +245,7 @@
   window.generateHtmlGenByAI=()=>generate('htmlgen').catch(error=>window.toast(error.message));
   const oldRender=window.openApp;
   function refreshReferences(){
-    const types=[...new Set(['projectpack','worldbook','character','user','npc','story','greeting','regex','memory',...(window.state.library||[]).map(item=>item.type)])];
+    const types=[...new Set(['projectpack','worldbook','map','character','user','npc','story','greeting','regex','memory',...(window.state.library||[]).map(item=>item.type)])];
     for(let i=0;i<5;i++){const field=q('refType_'+i);if(!field)continue;for(const type of types)if(![...field.options].some(option=>option.value===type)){const option=document.createElement('option');option.value=type;option.textContent=window.typeName(type);field.appendChild(option)}}
   }
   function refreshMatchingControls(app){

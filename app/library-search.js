@@ -11,6 +11,7 @@
     if(/开场白/.test(source))return ['greeting'];
     if(/正则/.test(source))return ['regex'];
     if(/记忆/.test(source))return ['memory'];
+    if(/地图|地域图|区域图|路线图/.test(source))return ['map'];
     if(/skills?|技能|能力包/i.test(source))return ['skill','skills','capability','capabilities','workflow','workflows'];
     if(/世界书|世界观|背景设定|设定集/.test(source))return ['world','worldbook','worldbooks','worldview','setting'];
     if(/\buser\b|用户资料/i.test(source))return ['user'];
@@ -66,7 +67,7 @@
   function index(items){return items.filter(item=>item&&name(item)).map(item=>({id:item.id,title:name(item),type:kind(item),updatedAt:item.updatedAt||item.createdAt||''}))}
   const esc=value=>clean(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   window.qingliRenderLibraryIndex=()=>{
-    const rows=index(window.state?.library||[]),labels={projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',worldbook:'世界书',world:'世界书',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',novel:'小说',style:'文风',integrated:'综合',skill:'Skills',beauty:'美化'},groups=new Map();
+    const rows=index(window.state?.library||[]),labels={projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',map:'地图',worldbook:'世界书',world:'世界书',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',novel:'小说',style:'文风',integrated:'综合',skill:'Skills',beauty:'美化'},groups=new Map();
     rows.forEach(item=>{const category=labels[item.type]||item.type||'其他';if(!groups.has(category))groups.set(category,[]);groups.get(category).push(item)});
     return '<details class="libraryDirectory"><summary>目录索引 · '+rows.length+' 份资料</summary><div class="libraryDirectoryScroll">'+[...groups].map(([label,items])=>'<details><summary>'+esc(label)+' · '+items.length+'</summary>'+items.slice().sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')).map(item=>'<button type="button" onclick="qingliOpenLibraryDocument(\''+esc(item.id)+'\')"><b>'+esc(item.title)+'</b><small>'+esc(item.updatedAt?new Date(item.updatedAt).toLocaleDateString():'')+'</small></button>').join('')+'</details>').join('')+'</div></details>';
   };

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<script src="../storage.js?v=8.9.19"></script>
+<script src="../storage.js?v=8.9.20"></script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#bfe3ff" />
@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
-<script src="compatibility.js?v=8.9.19"></script>
-<script src="worldbook-import.js?v=8.9.19"></script>
-<link rel="stylesheet" href="./styles.css?v=8.9.19" />
-<link rel="stylesheet" href="./announcement.css?v=8.9.19" />
+<script src="compatibility.js?v=8.9.20"></script>
+<script src="worldbook-import.js?v=8.9.20"></script>
+<link rel="stylesheet" href="./styles.css?v=8.9.20" />
+<link rel="stylesheet" href="./announcement.css?v=8.9.20" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -916,7 +916,7 @@ function normalizeType(t){
   t=String(t||'').trim().toLowerCase();
   return t==='all'?'all':(t==='world'?'worldbook':(t==='group'?'ensemble':(t==='combined'?'integrated':t)));
 }
-function typeName(t){t=normalizeType(t); return {all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',worldbook:'世界书',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合集',style:'文风',novel:'小说续写',beauty:'美化代码',skill:'Skill',skills:'Skill',custom:'自定义'}[t]||t}
+function typeName(t){t=normalizeType(t); return {all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',worldbook:'世界书',map:'地图',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合集',style:'文风',novel:'小说续写',beauty:'美化代码',skill:'Skill',skills:'Skill',custom:'自定义'}[t]||t}
 function isWorldBookItem(item){
   const type=normalizeType(item&&item.type).replace(/[\s_-]/g,'');
   if(['worldbook','worldbooks','setting','settings'].includes(type))return true;
@@ -932,6 +932,7 @@ function summarize(text,len=360){text=(text||'').replace(/\s+/g,' ').trim();retu
 function initHome(){
   const apps=[
     ['world','🌍','blueIcon','世界观生成器','完整世界规则/能力/暗线','世界库'],
+    ['map','🗺️','greenIcon','地图生成器','世界区域/副本秘境/地点路线','地图库'],
     ['user','👤','pinkIcon','User 生成器','完整 User 面具与吸引力','User库'],
     ['character','💗','blueIcon','角色生成器','完整单角色/NPC 分层','角色库'],
     ['ensemble','👥','creamIcon','群像生成器','多人关系网和独立角色槽','群像库'],
@@ -2929,9 +2930,9 @@ function selectAllLibraryResults(){state.librarySelectedIds=libraryResults().map
 function clearLibrarySelection(){state.librarySelectedIds=[];renderLibrary()}
 function renderLibrary(){
   window.qingliWorldBookImport?.repair(state.library);
-  const labels={all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合',worldbook:'世界书',style:'文风',novel:'小说',beauty:'美化',skill:'Skills'};
-  const types=['projectpack','all','worldbook','user','character','npc','ensemble','story','greeting','regex','memory','novel','style','integrated','beauty','skill'];
-  const importTypes=['projectpack','story','user','character','npc','ensemble','integrated','worldbook','greeting','regex','memory','style','novel','beauty','skill'];
+  const labels={all:'全部',projectpack:'项目组合包',greeting:'开场白',regex:'正则',memory:'记忆',npc:'NPC',map:'地图',story:'剧情',user:'User',character:'角色',ensemble:'群像',integrated:'综合',worldbook:'世界书',style:'文风',novel:'小说',beauty:'美化',skill:'Skills'};
+  const types=['projectpack','all','worldbook','map','user','character','npc','ensemble','story','greeting','regex','memory','novel','style','integrated','beauty','skill'];
+  const importTypes=['projectpack','map','story','user','character','npc','ensemble','integrated','worldbook','greeting','regex','memory','style','novel','beauty','skill'];
   const currentFilter=normalizeType(state.libraryFilter||'all');
   const safeFilter=currentFilter==='world'?'all':currentFilter;
   if(currentFilter==='world')state.libraryFilter='all';
@@ -15278,6 +15279,7 @@ console.log('清皊 V31：USER年龄段已改为成人年龄气质段，原USER�
       try{renderRefViews()}catch(e){}
       if(app==='ensemble')renderRoleSlots();
       window.qingliGenerationOptions?.render(app);
+      window.qingliMapWorkspace?.render(app);
     };
     window.renderGenerator=renderGenerator;
   }
@@ -18961,10 +18963,10 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   }
   function prefillApp(app,content){
     if(['greeting','regex'].includes(app)){const field=document.getElementById('pwGenNeed');if(field){field.value=content;window.qingliProjects?.saveDraft(app)}return}
-    const ids={world:['world_goal','world_name'],user:['goal','extra','userName'],character:['goal','coreHook','extra','characterName'],npc:['npcNeed','npcProject','npcCustom'],ensemble:['goal','groupHook','groupName'],integrated:['integratedGoal','mergeNote','integratedName'],story:['storyGoal','storyName','storyExisting'],novel:['novelNote','novelChapterTitle'],stylegen:['styleExtra','styleSourceText','styleGenName'],beauty:['beautyNeed','beautyThemeName'],htmlgen:['htmlGenNeed','htmlGenTheme'],illustration:['illustrationNeed','illustrationStyle','illustrationTitle']}[app]||[];
+    const ids={map:['mapNeed','mapExtra'],world:['world_goal','world_name'],user:['goal','extra','userName'],character:['goal','coreHook','extra','characterName'],npc:['npcNeed','npcProject','npcCustom'],ensemble:['goal','groupHook','groupName'],integrated:['integratedGoal','mergeNote','integratedName'],story:['storyGoal','storyName','storyExisting'],novel:['novelNote','novelChapterTitle'],stylegen:['styleExtra','styleSourceText','styleGenName'],beauty:['beautyNeed','beautyThemeName'],htmlgen:['htmlGenNeed','htmlGenTheme'],illustration:['illustrationNeed','illustrationStyle','illustrationTitle']}[app]||[];
     ids.some(id=>{const el=$(id);if(el){el.value=content;el.dispatchEvent(new Event('input',{bubbles:true}));return true}return false});
   }
-  const assistantGeneratorNames={world:/世界观?生成器|世界生成器/gi,user:/(?:F?\s*USER|用户人设|主角人设)\s*(?:人设)?生成器/gi,character:/单?角色生成器|人物生成器/gi,npc:/NPC\s*生成器/gi,ensemble:/群像生成器|多人生成器/gi,integrated:/综合生成器|资料融合生成器/gi,story:/剧情生成器|故事工程(?:生成器)?/gi,novel:/小说生成器|续写生成器|正文生成器/gi,stylegen:/文风生成器/gi,beauty:/美化生成器/gi,htmlgen:/HTML\s*(?:页面)?生成器|网页生成器/gi,illustration:/插图生成器|剧情CG生成器|立绘生成器/gi};
+  const assistantGeneratorNames={map:/地图生成器/gi,world:/世界观?生成器|世界生成器/gi,user:/(?:F?\s*USER|用户人设|主角人设)\s*(?:人设)?生成器/gi,character:/单?角色生成器|人物生成器/gi,npc:/NPC\s*生成器/gi,ensemble:/群像生成器|多人生成器/gi,integrated:/综合生成器|资料融合生成器/gi,story:/剧情生成器|故事工程(?:生成器)?/gi,novel:/小说生成器|续写生成器|正文生成器/gi,stylegen:/文风生成器/gi,beauty:/美化生成器/gi,htmlgen:/HTML\s*(?:页面)?生成器|网页生成器/gi,illustration:/插图生成器|剧情CG生成器|立绘生成器/gi};
   function assistantTaskBrief(app,task){
     const source=text(task),marker=source.match(/【引用内容｜[^】]*】\s*/i),at=marker?source.indexOf(marker[0]):-1;
     let request=at>=0?source.slice(0,at):source,quoted=at>=0?source.slice(at+marker[0].length):'';
@@ -19045,7 +19047,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     return generatorLayerStats();
   }
   async function prepareGeneratorFromAssistant(app,brief){
-    const layered=['world','user','character','npc','ensemble','story','integrated'].includes(app);if(!layered)return {matchedTags:0,customFields:0,totalCustomFields:0};
+    const layered=['world','map','user','character','npc','ensemble','story','integrated'].includes(app);if(!layered)return {matchedTags:0,customFields:0,totalCustomFields:0};
     clearGeneratorLayers();
     // 助理与手动生成共用设置中的请求预算，最多并发三批。
     // 不再先写本地模板式补充，避免“看似填满但与需求无关”。
@@ -19076,7 +19078,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
       const invalid=typeof window.isFailedGenerationOutput==='function'?window.isFailedGenerationOutput(result):(!result||result.includes('【本地提示词模式】'));
       if(invalid||/^(?:正在生成中|点击底部|点击.*生成)/.test(result))throw new Error(String(result||'').includes('【本地提示词模式】')?'生成 API 调用失败，只产生了本地提示词':'生成器没有返回有效结果，未保存到资料库');
       progress('内容已生成，正在保存到资料库…');
-      if(typeof saveCurrentToLibrary==='function'&&['world','user','character','npc','ensemble','story','integrated','beauty'].includes(app))await Promise.resolve(saveCurrentToLibrary());
+      if(typeof saveCurrentToLibrary==='function'&&['world','map','user','character','npc','ensemble','story','integrated','beauty'].includes(app))await Promise.resolve(saveCurrentToLibrary());
       else if(app==='novel'&&typeof saveNovelToLibrary==='function')await Promise.resolve(saveNovelToLibrary());
       else if(app==='stylegen'&&typeof saveGeneratedStyleToLibrary==='function')await Promise.resolve(saveGeneratedStyleToLibrary());
       else if(app==='htmlgen'&&typeof saveHtmlGenArchive==='function')await Promise.resolve(saveHtmlGenArchive());
@@ -19228,6 +19230,8 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   }
   function baseTags(app,key){
     fullDefaults[app]=fullDefaults[app]||{};
+    const curated=window.qingliStoryMapCatalog?.[app]?.[key]?.tags;
+    if(Array.isArray(curated))fullDefaults[app][key]=curated.slice();
     if(!Array.isArray(fullDefaults[app][key]))fullDefaults[app][key]=uniq(window.FULL_TAGS?.[app]?.[key]||[]);
     return uniq(fullDefaults[app][key]);
   }
@@ -19236,12 +19240,16 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   function rerender(){
     try{
       const app=stateNode().currentApp;
-      if(app&&app!=='novel'&&app!=='stylegen'&&app!=='beauty'&&app!=='htmlgen'&&typeof renderGenerator==='function')renderGenerator(app);
+      if(app&&app!=='novel'&&app!=='stylegen'&&app!=='beauty'&&app!=='htmlgen'&&typeof renderGenerator==='function'){
+        const form=window.getFormValues(q('appContent')),picked=window.getSelectedTags(),output=stateNode().currentOutput||'',refs=structuredClone(currentRefs);
+        renderGenerator(app);window.setFormValues(form);window.setSelectedTags(picked);currentRefs=refs;window.renderRefViews?.();
+        const out=q('out');if(out&&output){out.className='output';out.textContent=output}window.qingliMapWorkspace?.refresh();
+      }
     }catch(e){console.warn(VERSION,'rerender failed',e)}
   }
   function manageTools(app,key,selector){
     const safe=('full_'+app+'_'+key).replace(/[^\w\u4e00-\u9fa5-]/g,'_'),input='v89TagAdd_'+safe;
-    return `<div class="qingliV89TagTools tagManageTools"><input id="${esc(input)}" placeholder="添加自定义标签，可用顿号/逗号/换行分隔"><div class="tagManageButtons"><button type="button" onclick="qingliV89AddTag('${esc(app)}','${esc(key)}','${esc(input)}')">添加标签</button><button type="button" onclick="qingliV89DeleteTag('${esc(app)}','${esc(key)}','${esc(selector)}')">删除选中</button><button type="button" onclick="qingliV89RestoreTag('${esc(app)}','${esc(key)}')">恢复默认</button></div><div class="tagRemovedHint">本层标签可自定义，改动只保存在当前设备。</div></div>`;
+    return `<div class="qingliV89TagTools tagManageTools"><input id="${esc(input)}" placeholder="添加自定义标签，可用顿号/逗号/换行分隔"><div class="tagManageButtons"><button type="button" onclick="qingliV89AddTag('${esc(app)}','${esc(key)}','${esc(input)}')">添加标签</button><button type="button" onclick="qingliV89DeleteTag('${esc(app)}','${esc(key)}','${esc(selector)}')">删除选中</button><button type="button" onclick="qingliV89RenameTag(\'${esc(app)}\',\'${esc(key)}\',\'${esc(selector)}\')">修改选中</button><button type="button" onclick="qingliV89RestoreTag('${esc(app)}','${esc(key)}')">恢复默认</button></div><div class="tagRemovedHint">本层标签可自定义，改动只保存在当前设备。</div></div>`;
   }
   function renderGroup(app,key,open=false,roleIndex=null){
     const arr=liveTags(app,key),labels=window.LABELS||{},title=(labels[app]&&labels[app][key])||key;
@@ -19259,7 +19267,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     }
     if(typeof beautyTagLayerHtml==='function')window.beautyTagLayerHtml=beautyTagLayerHtml;
     if(typeof window.repairCurrent==='function')window.repairCurrent();
-    try{const app=stateNode().currentApp;if(app&&app!=='novel'&&app!=='stylegen'&&app!=='beauty'&&app!=='htmlgen'&&typeof renderGenerator==='function')renderGenerator(app)}catch(e){console.warn(VERSION,'install failed',e)}
+    try{rerender()}catch(e){console.warn(VERSION,'install failed',e)}
   }
   window.qingliV89AddTag=function(app,key,inputId){
     const vals=split(q(inputId)?.value||'');if(!vals.length)return say('请先输入要添加的标签');
@@ -19271,6 +19279,12 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   };
   window.qingliV89RestoreTag=function(app,key){
     const st=stateNode();if(st.customTagMutations?.full?.[app])delete st.customTagMutations.full[app][key];save();rerender();say('已恢复本层默认标签');
+  };
+  window.qingliV89RenameTag=function(app,key,selector){
+    const selected=[...document.querySelectorAll(selector+' .on')];if(selected.length!==1)return say('请只选择一个需要修改的标签');
+    const old=clean(selected[0].dataset.value||selected[0].textContent),answer=prompt('修改这个标签的内容',old);if(answer===null)return;const next=clean(answer);if(!next||next===old)return;
+    const m=mutation(app,key),base=baseTags(app,key);m.added=m.added.filter(value=>value!==old);if(base.includes(old))m.removed=uniq(m.removed.concat(old));m.removed=m.removed.filter(value=>value!==next);if(!base.includes(next))m.added=uniq(m.added.concat(next));
+    save();rerender();document.querySelectorAll(selector+' .tag').forEach(node=>{if(clean(node.dataset.value||node.textContent)===next)node.classList.add('on')});say('已修改标签');
   };
   install();
   setTimeout(install,120);setTimeout(install,500);
@@ -19782,6 +19796,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   const stickerCandidates=()=>availableStickers().map(sticker=>({id:String(sticker.id),meaning:stickerMeaning(sticker)}));
   const resolveStickerId=value=>{const id=clean(value).replace(/^['"`]|['"`]$/g,''),all=availableStickers(),recent=new Set(list().slice(-12).filter(message=>message&&message.stickerId).map(message=>String(message.stickerId)));return id&&!recent.has(id)&&all.some(sticker=>String(sticker.id)===id)?id:''};
   const GENERATOR_TARGETS=[
+   {id:'map',label:'地图生成器',pattern:/地图生成器|(?:生成|制作|设计|规划).{0,8}(?:地图|秘境布局|副本地图)/i},
    {id:'greeting',label:'开场白生成器',pattern:/开场白生成器/i},
    {id:'regex',label:'正则生成器',pattern:/正则生成器/i},
    {id:'stylegen',label:'文风生成器',pattern:/文风(?:生成器)?/i},
@@ -19872,6 +19887,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
       {id:'library',label:'资料库',pattern:/资料库|资料中心/},
       {id:'settings',label:'设置中心',pattern:/设置|配置中心/},
       {id:'world',label:'世界观生成器',pattern:/世界观生成器|世界生成器/},
+      {id:'map',label:'地图生成器',pattern:/地图生成器/},
       {id:'character',label:'角色生成器',pattern:/角色生成器|单角色生成器/},
       {id:'user',label:'USER 生成器',pattern:/USER\s*生成器|用户人设生成器|User生成器/i},
       {id:'ensemble',label:'群像生成器',pattern:/群像生成器|多人生成器/},
@@ -20495,7 +20511,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   const sectionTitle=box=>text(box&&box.closest('details')&&box.closest('details').querySelector('summary')?.textContent)||text(box&&box.dataset&&box.dataset.tagGroup)||clean(box&&box.id);
   const range=box=>{const count=box.querySelectorAll('.tag').length;try{const r=typeof window.autoPickRange==='function'&&window.autoPickRange(box.id,count);if(Array.isArray(r))return [Math.max(1,Number(r[0])||1),Math.max(1,Number(r[1])||Math.min(3,count))]}catch(e){}return [Math.min(1,count),Math.min(3,count)]};
   const keywords=value=>(text(value).toLowerCase().match(/[\u4e00-\u9fff]{2,8}|[a-z]{3,}/g)||[]).filter(word=>word.length>1);
-  const shortlist=(options,source,limit=96)=>{const keys=keywords(source);const scored=options.map((option,index)=>{const value=text(option).toLowerCase(),score=keys.reduce((sum,key)=>sum+(value.includes(key)||key.includes(value)?4:0),0);return {option,score,index}}).sort((a,b)=>b.score-a.score||a.index-b.index);return scored.slice(0,Math.min(limit,options.length)).map(item=>item.option)};
+  const shortlist=(options,source,limit=128)=>{const keys=keywords(source);const scored=options.map((option,index)=>{const value=text(option).toLowerCase(),score=keys.reduce((sum,key)=>sum+(value.includes(key)||key.includes(value)?4:0),0);return {option,score,index}}).sort((a,b)=>b.score-a.score||a.index-b.index);return scored.slice(0,Math.min(limit,options.length)).map(item=>item.option)};
   const sections=()=>[...document.querySelectorAll('#appContent .tags[id]')].filter(box=>!box.closest('.generationLayerDisabled')&&(!window.qingliGenerationOptions||window.qingliGenerationOptions.enabled(currentApp(),box.dataset.tagGroup||box.id))).map(box=>{const options=[...box.querySelectorAll('.tag')].map(node=>text(node.textContent)).filter(Boolean),custom=box.closest('details')?.querySelector('textarea[id^="tagCustom_"],input[id^="tagCustom_"]'),[min,max]=range(box);return {id:box.id,label:sectionTitle(box),options,min:Math.min(min,options.length),max:Math.min(Math.max(min,max),options.length),customId:custom&&custom.id||''}}).filter(item=>item.options.length&&item.min>0);
   const localPick=(section,source)=>shortlist(section.options,source,Math.max(section.min,section.max)).slice(0,section.max).slice(0,Math.max(section.min,Math.min(section.max,3)));
   const isLegacyAutoCustom=value=>/^围绕[“"].+[”"]补充：/.test(clean(value))||/^【AI分层补充】/.test(clean(value));
@@ -21361,7 +21377,7 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
     const api=window.qingliV86&&window.qingliV86.robustCallApi,settings=window.state&&window.state.settings;
     if(typeof api!=='function'||!settings||!settings.apiBase||!settings.apiKey||!settings.model)return {tool:'chat',reason:'未配置可用的规划模型'};
     const person=active(),image=recentImage(),recent=history().slice(-8).map(item=>(item.role==='user'?'用户':'助理')+'：'+(clean(item.text).slice(0,700)+((item.libraryRefs||[]).length?' [资料卡片]'+(item.libraryRefs||[]).map(ref=>ref.title).join('、'):''))).join('\n');
-    const prompt=['你是角色工坊的工具规划器。先理解用户真正想达成的结果，再只选择一个实际可用工具，并填写工具所需参数。不要把工具调用说成聊天建议。','可用工具：chat（正常对话）；image_generate；image_revision；generator（运行 world/user/character/npc/ensemble/integrated/story/novel/stylegen/beauty/htmlgen/illustration）；library_read（检索、列出或完整查看资料）；library_write（create/update/delete）；document_export；skill_manage（create/delete/list）；app_open。','只有用户目标确实需要工具时才选工具。明确要求执行生成器时必须选 generator；要求查看、检索、修改或删除资料时必须选择对应资料库工具；要求生成或保存 Skill 时必须选 skill_manage。','只返回 JSON，不要解释：{"tool":"...","operation":"create|update|delete|read|list|open","generatorTarget":"生成器ID或空","title":"目标资料或Skill标题","query":"检索词","goal":"需要执行的完整目标","reason":"不超过20字"}。','查某个名字或某个资料必须使用 library_read/read；title 填目标名称，query 填具体检索词，不得把“查一下”解释成列出所有资料。仅在明确要求全库目录或分类清单时使用 list。要求分析、回答某资料内容时，goal 保留具体问题；要求发送资料卡片时，goal 保留发送卡片要求。','【资料库目录索引（只含文件标识、名称、类型）】\n'+JSON.stringify(window.qingliLibrarySearch?.index(window.state?.library||[])||[]),'【当前人格】\n'+clean(person.persona).slice(0,3500),'【最近是否有生成图片】\n'+(image?'有，上一张图片提示词：'+clean(image.imagePrompt).slice(0,1800):'没有'),'【近期聊天】\n'+recent,'【当前用户消息】\n'+request].join('\n\n');
+    const prompt=['你是角色工坊的工具规划器。先理解用户真正想达成的结果，再只选择一个实际可用工具，并填写工具所需参数。不要把工具调用说成聊天建议。','可用工具：chat（正常对话）；image_generate；image_revision；generator（运行 map/world/user/character/npc/ensemble/integrated/story/novel/stylegen/beauty/htmlgen/illustration）；library_read（检索、列出或完整查看资料）；library_write（create/update/delete）；document_export；skill_manage（create/delete/list）；app_open。','只有用户目标确实需要工具时才选工具。明确要求执行生成器时必须选 generator；要求查看、检索、修改或删除资料时必须选择对应资料库工具；要求生成或保存 Skill 时必须选 skill_manage。','只返回 JSON，不要解释：{"tool":"...","operation":"create|update|delete|read|list|open","generatorTarget":"生成器ID或空","title":"目标资料或Skill标题","query":"检索词","goal":"需要执行的完整目标","reason":"不超过20字"}。','查某个名字或某个资料必须使用 library_read/read；title 填目标名称，query 填具体检索词，不得把“查一下”解释成列出所有资料。仅在明确要求全库目录或分类清单时使用 list。要求分析、回答某资料内容时，goal 保留具体问题；要求发送资料卡片时，goal 保留发送卡片要求。','【资料库目录索引（只含文件标识、名称、类型）】\n'+JSON.stringify(window.qingliLibrarySearch?.index(window.state?.library||[])||[]),'【当前人格】\n'+clean(person.persona).slice(0,3500),'【最近是否有生成图片】\n'+(image?'有，上一张图片提示词：'+clean(image.imagePrompt).slice(0,1800):'没有'),'【近期聊天】\n'+recent,'【当前用户消息】\n'+request].join('\n\n');
     return parsePlan(await api([person.memory?'【人格长期记忆】\n'+person.memory:'',prompt].filter(Boolean).join('\n\n'),{temperature:.05,timeout:25000,retries:0}));
   };
   const base=window.qx2Send;
@@ -21558,20 +21574,22 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   measure();setTimeout(measure,120);window.qingliMeasureViewportShell=measure;
 })();
 </script>
-<script src="library-search.js?v=8.9.19"></script>
-<script src="tavern-export.js?v=8.9.19"></script>
-<script src="card-data.js?v=8.9.19"></script>
-<script src="project-state.js?v=8.9.19"></script>
-<script src="style-workspace.js?v=8.9.19"></script>
-<script src="text-response.js?v=8.9.19"></script>
-<script src="card-library.js?v=8.9.19"></script>
-<script src="generator-options.js?v=8.9.19"></script>
-<script src="generator-runtime.js?v=8.9.19"></script>
-<script src="regex-preview.js?v=8.9.19"></script>
-<script src="project-workbench.js?v=8.9.19"></script>
-<script src="tutorials.js?v=8.9.19"></script>
-<script src="assistant-guide.js?v=8.9.19"></script>
-<script src="novel-extraction.js?v=8.9.19"></script>
-<script src="../bridge.js?v=8.9.19"></script>
+<script src="library-search.js?v=8.9.20"></script>
+<script src="tavern-export.js?v=8.9.20"></script>
+<script src="card-data.js?v=8.9.20"></script>
+<script src="project-state.js?v=8.9.20"></script>
+<script src="style-workspace.js?v=8.9.20"></script>
+<script src="text-response.js?v=8.9.20"></script>
+<script src="card-library.js?v=8.9.20"></script>
+<script src="story-map-catalog.js?v=8.9.20"></script>
+<script src="generator-options.js?v=8.9.20"></script>
+<script src="generator-runtime.js?v=8.9.20"></script>
+<script src="regex-preview.js?v=8.9.20"></script>
+<script src="project-workbench.js?v=8.9.20"></script>
+<script src="tutorials.js?v=8.9.20"></script>
+<script src="assistant-guide.js?v=8.9.20"></script>
+<script src="novel-extraction.js?v=8.9.20"></script>
+<script src="map-workspace.js?v=8.9.20"></script>
+<script src="../bridge.js?v=8.9.20"></script>
 </body>
 </html>

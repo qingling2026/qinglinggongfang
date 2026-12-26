@@ -43,7 +43,7 @@
       options.setAllLayers(app,false);requests=0;await autoPickTags(app);check(requests===0,'all disabled still calls AI');options.setAllLayers(app,true);
       results.push(app+': manual range, disabled layer excluded from prompt and AI candidates; selections retained; all-disabled makes zero requests');
     }
-    openApp('story');await wait(200);q('storyPayoffNeed').value='人物凭准备得到认可，感情回报逐步兑现';const plot=buildPrompt();check(plot.includes('凭准备得到认可')&&plot.includes('对应剧情节点')&&plot.includes('后果'),'payoffs not connected to plot');results.push('plot payoff control supplies causal setup, action, cost, payoff and aftermath in the actual generation prompt');
+    openApp('story');await wait(200);q('tagCustom_story_payoffTypes').value='人物凭准备得到认可，感情回报逐步兑现';const plot=buildPrompt();check(plot.includes('凭准备得到认可')&&plot.includes('对应剧情节点')&&plot.includes('余波'),'payoffs not connected to plot');results.push('plot payoff layers supply causal setup, action, cost, payoff and aftermath in the actual generation prompt');
     openApp('character');await wait(100);q('generationMinWords').value='150';q('generationMaxWords').value='300';options.sync('character');state.settings.generatorCalls.character={genMin:1,genMax:2,tagMin:1,tagMax:1};let calls=0;
     qingliV86.robustCallApi=async(prompt,config={})=>{calls++;check(prompt.includes('【本次总字数区间】'),'runtime lost word range');config.onResponse?.({finishReason:'stop'});return (calls===1?'甲'.repeat(80):'乙'.repeat(80))+'[[QL_DONE]]'};
     const generated=await qingliGeneratorRuntime.run('character','生成一份人设测试');check(generated.complete&&calls===2&&generated.text.length===160,'short generation not expanded or lost first part');

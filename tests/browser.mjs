@@ -258,6 +258,11 @@ try{
     console.log('Workshop optimization:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(optimizationCases)})`));
     await evaluate(`document.querySelector('iframe').contentWindow.__optimizationResume=true`);
     console.log('Workshop extraction resume:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(optimizationCases)})`));
+    const mapCases=fs.readFileSync(path.join(root,'tests/story-map-regressions.js'),'utf8');
+    await evaluate(`document.querySelector('iframe').contentWindow.__optimizationResume=false`);
+    console.log('Story and map workflows:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(mapCases)})`));
+    await evaluate(`document.querySelector('iframe').contentWindow.__optimizationResume=true`);
+    console.log('Map saved state:',await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(mapCases)})`));
     await evaluate(`(async()=>{const module=await import('/scripts/extensions/third-party/qingli-workshop/index.js');module.onDisable();return true;})()`);
     assert.equal(await evaluate(`!!document.querySelector('dialog')`),false);
     assert.equal(await evaluate(`document.getElementById('host-chat').textContent`),'Host chat remains untouched');

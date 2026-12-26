@@ -2,8 +2,8 @@
   'use strict';
   const q=id=>document.getElementById(id),text=v=>String(v??''),trim=v=>text(v).trim(),esc=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const uid=prefix=>prefix+'_'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)),now=()=>new Date().toISOString(),clone=v=>structuredClone(v);
-  const labels={world:'世界观',worldbook:'世界书',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',novel:'小说',stylegen:'文风',style:'文风',beauty:'美化',htmlgen:'HTML',greeting:'开场白',regex:'正则',memory:'记忆',integrated:'综合',projectpack:'项目组合包'};
-  const targets=['world','character','user','npc','ensemble','story','novel','stylegen','greeting','regex','htmlgen','beauty','integrated'];
+  const labels={world:'世界观',worldbook:'世界书',map:'地图',character:'角色',user:'USER',npc:'NPC',ensemble:'群像',story:'剧情',novel:'小说',stylegen:'文风',style:'文风',beauty:'美化',htmlgen:'HTML',greeting:'开场白',regex:'正则',memory:'记忆',integrated:'综合',projectpack:'项目组合包'};
+  const targets=['world','map','character','user','npc','ensemble','story','novel','stylegen','greeting','regex','htmlgen','beauty','integrated'];
   const lib=()=>window.state.library||=[],runtime=()=>window.qingliGeneratorRuntime;
   const body=item=>text(item?.fullContent||item?.content||item?.summary),notify=value=>window.toast(value);
   const contextBody=item=>item.rawTranscript?window.qingliCardData.memory(body(item)).content:body(item)+(item.cardFields?'\n【角色卡原有人设】\n'+JSON.stringify(item.cardFields):'');
@@ -242,7 +242,7 @@
     const clear=document.createElement('button');clear.id='pwClearGenerator';clear.type='button';clear.className='pwButton pwClearButton';clear.innerHTML='<span aria-hidden="true">×</span> 一键清空';clear.title='清空当前生成器全部输入、标签、引用和未保存结果；保留资料库素材和聊天记录';clear.onclick=clearGenerator;
     toolbar.append(hint,clear);root.prepend(toolbar);
   }
-  function primaryField(app){const map={world:['world_goal'],character:['goal','coreHook'],user:['goal','extra'],npc:['npcNeed','npcProject'],ensemble:['goal'],story:['storyGoal'],novel:['novelNote','novelChapterGoal'],stylegen:['styleExtra','styleSourceText'],greeting:['pwGenNeed'],regex:['pwGenNeed'],beauty:['beautyNeed'],htmlgen:['htmlGenNeed'],integrated:['integratedGoal']};return (map[app]||[]).map(q).find(Boolean)}
+  function primaryField(app){const map={world:['world_goal'],map:['mapNeed'],character:['goal','coreHook'],user:['goal','extra'],npc:['npcNeed','npcProject'],ensemble:['goal'],story:['storyGoal'],novel:['novelNote','novelChapterGoal'],stylegen:['styleExtra','styleSourceText'],greeting:['pwGenNeed'],regex:['pwGenNeed'],beauty:['beautyNeed'],htmlgen:['htmlGenNeed'],integrated:['integratedGoal']};return (map[app]||[]).map(q).find(Boolean)}
   function insertHandoff(){
     q('pwHandoff')?.remove();const h=store().handoff,p=h&&project(h.projectId);if(!p||window.state.currentApp!==h.targetApp)return;
     const banner=document.createElement('section');banner.id='pwHandoff';banner.className='pwPanel pwHandoff';banner.innerHTML=`<b>${esc(p.name)} · 项目任务</b><p>已挂载 ${h.referenceIds.length} 份资料。生成后保存并返回项目，原有素材会保留。</p><div class="pwActions">${button('保存结果并返回项目','qingliProjects.saveBack()','primary')}${button('返回项目（不丢任务）','qingliProjects.returnProject()')}</div>`;q('appContent').prepend(banner);
@@ -915,8 +915,8 @@
   };
   function launchers(){
     const grid=q('appGrid');if(!grid)return;
-    for(const [app,icon]of [['greeting','✉️'],['regex','🧷']]){if(grid.querySelector('[data-app="'+app+'"]'))continue;const el=document.createElement('button');el.className='appCard';el.dataset.app=app;el.setAttribute('onclick',`openApp('${app}')`);el.innerHTML=`<div class="appIcon blue" data-default-icon="${icon}">${icon}</div><div class="appName">${labels[app]}生成器</div><div class="appDesc">项目素材与独立创作</div><div class="appBadge">新功能</div>`;grid.appendChild(el)}
-    const order=['tutorial','tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','novel','htmlgen'];
+    for(const [app,icon]of [['greeting','✉️'],['regex','🧷'],['map','🗺️']]){if(grid.querySelector('[data-app="'+app+'"]'))continue;const el=document.createElement('button');el.className='appCard';el.dataset.app=app;el.setAttribute('onclick',`openApp('${app}')`);el.innerHTML=`<div class="appIcon blue" data-default-icon="${icon}">${icon}</div><div class="appName">${labels[app]}生成器</div><div class="appDesc">项目素材与独立创作</div><div class="appBadge">新功能</div>`;grid.appendChild(el)}
+    const order=['tutorial','tavern-console','creation','character','user','world','npc','ensemble','greeting','story','regex','stylegen','novel','htmlgen','map'];
     const cards=[...grid.children].filter(el=>el.classList.contains('appCard'));
     const key=el=>el.dataset.app||el.getAttribute('onclick')?.match(/openApp\(['"]([^'"]+)/)?.[1]||'';
     const rank=el=>{const index=order.indexOf(key(el));return index<0?order.length:index};
