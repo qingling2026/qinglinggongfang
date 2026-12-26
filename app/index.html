@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<script src="../storage.js?v=8.9.20"></script>
+<script src="../storage.js?v=8.9.21"></script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#bfe3ff" />
@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
-<script src="compatibility.js?v=8.9.20"></script>
-<script src="worldbook-import.js?v=8.9.20"></script>
-<link rel="stylesheet" href="./styles.css?v=8.9.20" />
-<link rel="stylesheet" href="./announcement.css?v=8.9.20" />
+<script src="compatibility.js?v=8.9.21"></script>
+<script src="worldbook-import.js?v=8.9.21"></script>
+<link rel="stylesheet" href="./styles.css?v=8.9.21" />
+<link rel="stylesheet" href="./announcement.css?v=8.9.21" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -76,7 +76,7 @@ body.qingliSillyTavern #installBtn{display:none!important}
 <div class="announcementMask" id="announcementMask" role="dialog" aria-modal="true" aria-labelledby="announcementTitle">
   <section class="announcementBox" aria-label="清皊工坊版本公告">
     <header class="releaseHeader">
-      <div class="releaseHeading"><span class="releaseEyebrow">清皊工坊 · 创作手记</span><h2 id="announcementTitle">清皊工坊4.3更新</h2></div>
+      <div class="releaseHeading"><span class="releaseEyebrow">清皊工坊 · 创作手记</span><h2 id="announcementTitle">清皊工坊4.7更新</h2></div>
       <div class="releasePaper" aria-hidden="true"><span>设定</span><i>✦</i></div>
       <button class="releaseClose" type="button" aria-label="关闭公告并标为已读" onclick="closeAnnouncement()">×</button>
     </header>
@@ -102,15 +102,28 @@ body.qingliSillyTavern #installBtn{display:none!important}
       <button class="releaseTutorial" type="button" onclick="closeAnnouncement();openApp('tutorial')"><span aria-hidden="true">📖</span><b>必看使用用法图片讲解在教程索引APP</b><span aria-hidden="true">↗</span></button>
       <hr class="releaseDivider" aria-label="————————————————————">
       <section class="releaseSection"><h3>工坊已有应用功能介绍：</h3><ul class="releaseAppGrid">
-        <li><h4>世界观</h4><p>生成时代背景、地理、势力、种族、能力体系、社会规则、禁忌和暗线。</p></li>
+        <li><h4>教程索引</h4><p>集中查看图文教程，了解角色卡导入、项目创作、生成器使用和导出流程。</p></li>
+        <li><h4>创作中心</h4><p>新建项目、填写想法，让 AI 拆分创作任务，再调用各个生成器补充资料，最后融合成完整项目组合包。</p></li>
+        <li><h4>世界观</h4><p>生成时代背景、地理、势力、种族、能力体系、社会规则、禁忌和暗线，也能引用已有世界书继续完善设定。</p></li>
         <li><h4>单角色</h4><p>细化身份、外貌、性格、经历、欲望、弱点、能力、关系和说话习惯，也支持非人角色。</p></li>
-        <li><h4>USER</h4><p>制作自己的代入人设，补充身份背景、外貌性格，以及与角色的关系。</p></li>
+        <li><h4>USER</h4><p>制作自己的代入人设，补充身份背景、外貌性格，以及与角色和世界的关系。</p></li>
         <li><h4>NPC</h4><p>按剧情需要生成配角，安排出场场景、掌握的线索、秘密、立场和后续用途。</p></li>
-        <li><h4>群像</h4><p>一次设计多个人物，为每个人单独填写要求，再整理成员定位和关系网。</p></li>
-        <li><h4>剧情</h4><p>梳理主线、支线、冲突、人物成长、阶段节奏和伏笔。</p></li>
-        <li><h4>综合</h4><p>把已有世界观、人物和剧情融合起来，整理成统一的资料包。</p></li>
-        <li><h4>小说</h4><p>挂载设定、人物、剧情和文风后，按章节要求生成或续写正文。</p></li>
-      </ul></section>
+        <li><h4>群像</h4><p>一次设计多个人物，为每个人单独填写要求，再整理成员定位、共同目标和关系网。</p></li>
+        <li><h4>开场白</h4><p>引用世界观、人物和剧情，按场景、关系、氛围等要求生成开场，也可为酒馆角色卡准备多个开场白。</p></li>
+        <li><h4>剧情</h4><p>梳理主线、支线、冲突、人物成长、阶段节奏和伏笔。新增爽点、铺垫、兑现、起伏、反转、危机、选择、余波共 8 个分层，每层 100 个标签。</p></li>
+        <li><h4>地图</h4><p>根据世界观和剧情设计大世界、区域、城市、建筑、副本秘境等地图。包含结构、地形、景观、资源、生物、势力、规则、能量等 12 个分层，每层 100 个标签，支持布局预览、编辑和 SVG 下载。</p></li>
+        <li><h4>正则</h4><p>根据需求生成酒馆正则与配套显示 HTML，可制作信息面板、开场菜单和多层互动选项，并测试匹配、预览显示效果。</p></li>
+        <li><h4>文风／小说提取</h4><p>上传 TXT、MD、DOCX 或粘贴原文，分别提取文风、世界观、角色人设、剧情线及爽点安排；支持批量识别主要角色、分段继续提取和融合整理。</p></li>
+        <li><h4>综合</h4><p>把已有世界观、人物和剧情融合起来，梳理关联、统一设定，整理成可反复引用的资料包。</p></li>
+        <li><h4>小说</h4><p>挂载项目组合包、设定、人物、剧情和文风，按章节要求生成或续写正文。</p></li>
+        <li><h4>HTML</h4><p>按需求生成可预览的 HTML 页面或互动卡片，支持编辑代码、查看效果并保存。</p></li>
+        <li><h4>美化</h4><p>根据需求生成配色、排版和界面美化代码，辅助制作角色卡及内容展示样式。</p></li>
+        <li><h4>插图</h4><p>连接自己配置的生图接口，根据人物、场景和剧情要求生成图片。</p></li>
+        <li><h4>小助理</h4><p>讨论创意、检索和修改资料、发送可打开的资料卡片，也能调用生成器完成任务；支持自定义人格、挂载世界书、管理 Skill，以及与同一助手建立多个独立聊天。</p></li>
+        <li><h4>资料库</h4><p>分类保存、搜索、编辑和管理生成资料，供各生成器和项目引用；支持项目组合包导出酒馆 PNG 角色卡，以及世界书 JSON 导出。</p></li>
+        <li><h4>外观</h4><p>自定义壁纸、应用图标、应用背景卡片和整体配色，也能创建、命名和管理自定义 CSS 主题。</p></li>
+        <li><h4>酒馆操作台（插件版）</h4><p>导入酒馆角色卡或世界书，将角色卡创建为创作项目，按世界书、开场白和正则归档，方便继续补充、修改和重新导出。</p></li>
+      </ul><p class="releaseAuthorNote">各生成器支持引用资料、填写需求、选择标签和自定义补充；AI 标签匹配与内容生成的调用次数可在设置中调整。</p></section>
       <section class="releaseSection"><h3>📖 小说提取</h3><p>支持上传小说的 TXT、MD、DOCX，或直接粘贴原文：</p><div class="releaseExtractGrid">
         <article><h4>① 文风提取</h4><p>分析原文的语气、句式、节奏、对白、心理和场景描写，整理成后续写作可以参考的文风规则。可以指定使用场景、提取强度和需要避免的表达。</p></article>
         <article><h4>② 世界观提取</h4><p>整理原文里的时代背景、世界规则、势力组织、地点、能力体系、禁忌与特殊概念。</p></article>
@@ -120,30 +133,39 @@ body.qingliSillyTavern #installBtn{display:none!important}
       <section class="releaseSection releasePlatforms"><p>❤️本工坊专为酒馆和小手机用户制作，有多个版本自行选择❤️</p><div class="releaseLinks">
         <a href="https://github.com/qingling2026/qinglinggongfang" target="_blank" rel="noopener noreferrer"><b>酒馆插件链接：</b><span>https://github.com/qingling2026/qinglinggongfang</span></a>
         <a href="https://juesegf.netlify.app/" target="_blank" rel="noopener noreferrer"><b>网页版：</b><span>https://juesegf.netlify.app/</span></a>
-      </div><p class="releaseApk">安卓用户可以在社区下载 APK。</p></section>
+      </div><p class="releaseApk">安卓用户可以通过社区获得下载APK</p></section>
       <section class="releaseSection releaseFixes">
-        <h3>4.3 版本优化</h3>
-        <h4>创作流程、生成器和酒馆兼容性优化</h4>
-        <p>本次更新主要解决生成内容丢失、任务草稿互相污染、正则无法预览、长内容截断，以及文风提取不完整等问题。</p>
+        <h3>4.7版本优化</h3>
+        <h4>清皊工坊更新｜剧情分层升级，地图生成器上线</h4>
+        <p>本次更新重点：丰富剧情的爽点与起伏设计，新增地图生成器，让世界设定、故事事件和地点布局能配合起来。</p>
         <ol>
-          <li><h4>创作中心任务自动保存</h4><p>从创作中心进入生成器并完成生成后，结果会自动保存回项目资料库，不需要再手动重复保存。相同内容重复保存时会自动去重。</p></li>
-          <li><h4>生成器支持一键清空</h4><p>每个生成器都可以清空当前输入、标签、引用资料和生成结果。不同项目任务之间的草稿会相互隔离，避免上一个角色的内容影响下一个角色。</p></li>
-          <li><h4>正则生成器升级</h4><p>正则生成器现在支持以下功能：</p>
-            <ul>
-              <li>AI 匹配美化标签</li>
-              <li>设置触发关键词</li>
-              <li>生成酒馆正则和对应世界书格式</li>
-              <li>编辑生成结果</li>
-              <li>测试正则匹配</li>
-              <li>预览替换后的 HTML</li>
-              <li>切换“每轮正则”和“开场白卡片”模式</li>
+          <li><h4>剧情生成器新增 8 个分层</h4><p>爽点现在有独立的分层和标签，可以分别选择、自由组合：</p>
+            <ul class="releaseTagLayers">
+              <li>爽点类型与情绪回报</li>
+              <li>期待建立与压抑铺垫</li>
+              <li>爽点兑现方式与力度</li>
+              <li>剧情起伏与情绪曲线</li>
+              <li>反转与信息揭示</li>
+              <li>危机升级与障碍组合</li>
+              <li>人物选择与因果分支</li>
+              <li>余波回响与长线衔接</li>
             </ul>
-            <p>开场白卡片只在开场时生效，不会被当作每轮正则重复触发。</p>
+            <p>每层提供 100 个标签，共新增 800 个标签。AI 会结合需求和引用资料，把铺垫、选择、代价、反转与回报安排到具体剧情节点，让故事的起伏有前因后果。</p>
           </li>
-          <li><h4>文风提取支持批量识别角色</h4><p>文风提取器新增“批量提取主要角色”区块。无需提前输入角色姓名，AI 可以从小说原文中分批识别主要角色和重要配角，并支持继续扫描、融合档案和保存到资料库。</p></li>
-          <li><h4>酒馆写作预设</h4><p>设置中心新增酒馆写作预设导入功能。导入后，生成器和 AI 助理会在生成正文前读取预设，同时继续遵守当前生成器的输出格式，不会把角色设定错误生成为剧情或正则。</p></li>
-          <li><h4>生成过程更稳定</h4><p>长内容生成会保留已经返回的正文。遇到接口中断或长度不足时，可以继续生成，不会用空白结果覆盖已有内容。</p></li>
-          <li><h4>移动端与电脑端适配</h4><p>优化文风工作区在手机和 PC 上的显示，减少横向溢出，保证手机端可以正常滚动。安卓端公告页面也修复了返回键无法退出的问题。</p></li>
+          <li><h4>新增地图生成器 APP</h4>
+            <p>可以根据已有世界观、剧情和项目资料设计地图，支持大世界、大陆、国家区域、城市、校园、宗门、建筑内部、副本秘境、遗迹和星域位面等范围。</p>
+            <p>提供 12 个分层，每层 100 个标签，共 1,200 个标签：</p>
+            <p>地图范围、空间结构、地形地貌、景观气候、资源补给、生物生态、势力地位、区域规则、能量场域、交通路线、剧情事件、地图表现。</p>
+            <p>既能设计“不同国家如何分布”，也能细化“秘境从哪里进入、沿途有什么资源和危险、如何通关撤离”。</p>
+          </li>
+          <li><h4>地图支持预览、编辑与保存</h4>
+            <p>生成后可以查看地点、区域和路线的布局示意，缩放查看，修改地点名称、相对位置及连线，并下载 SVG 地图。</p>
+            <p>地图文字与布局数据一起保存到资料库，新增独立的“地图”分类，也可以作为其他生成器的引用资料。预览用于展示相对空间关系。</p>
+          </li>
+          <li><h4>沿用工坊的完整创作流程</h4>
+            <p>地图生成器支持五个引用槽、AI 智能匹配标签、字数区间、分层开关，以及设置中的 AI 调用次数；也已接入创作中心任务和小助理调用。</p>
+            <p>所有新增分层都支持添加、修改、删除标签、恢复默认和填写自定义补充。另修复调整标签时清空当前需求的问题，并验证了保存、刷新恢复及手机与电脑端布局。</p>
+          </li>
         </ol>
       </section>
     </main>
@@ -3133,7 +3155,7 @@ function importAll(e){
 
 
 // 每个公告版本只在用户确认后标为已读，保留其他版本的阅读记录。
-const QINGLI_ANNOUNCEMENT_VERSION = 'qingli_generator_notice_v43_workshop';
+const QINGLI_ANNOUNCEMENT_VERSION = 'qingli_generator_notice_v47_workshop';
 const QINGLI_ANNOUNCEMENT_START_AT = new Date(2026, 11, 10, 0, 0, 0).getTime();
 let announcementReturnFocus=null;
 function showAnnouncement(){
@@ -21574,22 +21596,22 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   measure();setTimeout(measure,120);window.qingliMeasureViewportShell=measure;
 })();
 </script>
-<script src="library-search.js?v=8.9.20"></script>
-<script src="tavern-export.js?v=8.9.20"></script>
-<script src="card-data.js?v=8.9.20"></script>
-<script src="project-state.js?v=8.9.20"></script>
-<script src="style-workspace.js?v=8.9.20"></script>
-<script src="text-response.js?v=8.9.20"></script>
-<script src="card-library.js?v=8.9.20"></script>
-<script src="story-map-catalog.js?v=8.9.20"></script>
-<script src="generator-options.js?v=8.9.20"></script>
-<script src="generator-runtime.js?v=8.9.20"></script>
-<script src="regex-preview.js?v=8.9.20"></script>
-<script src="project-workbench.js?v=8.9.20"></script>
-<script src="tutorials.js?v=8.9.20"></script>
-<script src="assistant-guide.js?v=8.9.20"></script>
-<script src="novel-extraction.js?v=8.9.20"></script>
-<script src="map-workspace.js?v=8.9.20"></script>
-<script src="../bridge.js?v=8.9.20"></script>
+<script src="library-search.js?v=8.9.21"></script>
+<script src="tavern-export.js?v=8.9.21"></script>
+<script src="card-data.js?v=8.9.21"></script>
+<script src="project-state.js?v=8.9.21"></script>
+<script src="style-workspace.js?v=8.9.21"></script>
+<script src="text-response.js?v=8.9.21"></script>
+<script src="card-library.js?v=8.9.21"></script>
+<script src="story-map-catalog.js?v=8.9.21"></script>
+<script src="generator-options.js?v=8.9.21"></script>
+<script src="generator-runtime.js?v=8.9.21"></script>
+<script src="regex-preview.js?v=8.9.21"></script>
+<script src="project-workbench.js?v=8.9.21"></script>
+<script src="tutorials.js?v=8.9.21"></script>
+<script src="assistant-guide.js?v=8.9.21"></script>
+<script src="novel-extraction.js?v=8.9.21"></script>
+<script src="map-workspace.js?v=8.9.21"></script>
+<script src="../bridge.js?v=8.9.21"></script>
 </body>
 </html>

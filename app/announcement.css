@@ -70,6 +70,8 @@ html.qingliNoticeOpen{overflow:hidden!important;scrollbar-gutter:stable}
 #announcementMask .releaseFixes ol{padding:0 0 0 22px;margin:0;font-size:13px}
 #announcementMask .releaseFixes li{padding-left:3px;margin:8px 0;line-height:1.85}
 #announcementMask .releaseFixes li::marker{font-weight:750;color:#5a89a5}
+#announcementMask .releaseFixes .releaseTagLayers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 22px;margin:12px 0 16px;padding-left:20px;list-style:disc}
+#announcementMask .releaseFixes .releaseTagLayers li{margin:0;min-width:0}
 #announcementMask .releaseFooter{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 26px;border-top:1px solid var(--release-line);background:#f8fbfd}
 #announcementMask .releaseFooter p{flex:1;min-width:0;max-width:360px;margin:0;color:#6e8594;font-size:11px;line-height:1.7}
 #announcementMask .releaseFooter>div{display:flex;gap:10px;flex-shrink:0}
@@ -93,6 +95,7 @@ html.qingliNoticeOpen{overflow:hidden!important;scrollbar-gutter:stable}
   #announcementMask .releaseCoreGrid,#announcementMask .releaseAppGrid,#announcementMask .releaseExtractGrid,#announcementMask .releaseLinks{grid-template-columns:1fr;gap:10px}
   #announcementMask .releaseCoreGrid p{padding:13px 14px}
   #announcementMask .releaseAppGrid{gap:0}
+  #announcementMask .releaseFixes .releaseTagLayers{grid-template-columns:minmax(0,1fr)}
   #announcementMask .releaseAppGrid li{padding:11px 0}
   #announcementMask .releaseSteps{padding-left:13px}
   #announcementMask .releaseSteps blockquote{padding:11px 12px}
