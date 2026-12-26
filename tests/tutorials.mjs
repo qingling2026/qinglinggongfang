@@ -44,7 +44,7 @@ try{
  if(process.env.QINGLI_NOTICE_ONLY){
   for(let reload=0;reload<2;reload++){
    await send('Page.reload',{ignoreCache:true});await delay(1000);
-   assert(await evaluate(`(async()=>{await qingliWaitForState();showAnnouncementOnce();return getComputedStyle(document.getElementById('announcementMask')).display==='none'&&localStorage.getItem('qingli_generator_notice_v47_workshop')==='read'&&localStorage.getItem('qingli_generator_notice_v43_workshop')==='read'&&state.assistantData.defaultPersona.memory.includes('个人记忆：喜欢保留原始故事结局。')&&state.assistantData.messages.default.some(m=>m.id==='keep-message');})()`),'4.7 stays acknowledged across reload without losing existing data');
+   assert(await evaluate(`(async()=>{await qingliWaitForState();showAnnouncementOnce();return getComputedStyle(document.getElementById('announcementMask')).display==='none'&&localStorage.getItem(QINGLI_ANNOUNCEMENT_VERSION)==='read'&&localStorage.getItem('qingli_generator_notice_v43_workshop')==='read'&&state.assistantData.defaultPersona.memory.includes('个人记忆：喜欢保留原始故事结局。')&&state.assistantData.messages.default.some(m=>m.id==='keep-message');})()`),'4.7 stays acknowledged across reload without losing existing data');
   }
   console.log('4.7 announcement: complete text, six responsive layouts, keyboard focus and two reloads passed');
  }else{
