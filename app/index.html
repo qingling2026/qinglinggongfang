@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<script src="../storage.js?v=8.9.18"></script>
+<script src="../storage.js?v=8.9.19"></script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#bfe3ff" />
@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="清皊工坊" />
 <title>清皊の角色世界生成器</title>
-<script src="compatibility.js?v=8.9.18"></script>
-<script src="worldbook-import.js?v=8.9.18"></script>
-<link rel="stylesheet" href="./styles.css?v=8.9.18" />
-<link rel="stylesheet" href="./announcement.css?v=8.9.18" />
+<script src="compatibility.js?v=8.9.19"></script>
+<script src="worldbook-import.js?v=8.9.19"></script>
+<link rel="stylesheet" href="./styles.css?v=8.9.19" />
+<link rel="stylesheet" href="./announcement.css?v=8.9.19" />
 
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
@@ -2215,7 +2215,8 @@ function renderGenerator(app){
   let roleSlots = app==='ensemble' ? `<div class="card"><div class="title">单个角色独立设定槽</div><div class="desc">群像生成器必须每个成员单独设定。这里会按生成数量创建深度角色槽，支持昵称系统、外貌头像、关系偏心、生活细节和说话风格，生成时会输出完整角色卡。</div><button class="action" onclick="renderRoleSlots()">刷新角色槽</button><div id="roleSlots"></div></div>` : '';
   let out=`<div class="card blue"><div class="title">生成结果</div><div id="out" class="output placeholder">点击底部「✨ 生成」。</div><div class="btns"><button class="action soft" onclick="copyOutput()">📋 复制结果</button><button class="action soft" onclick="copyPrompt()">🧾 复制提示词</button><button class="action" onclick="exportCurrent('doc')">📘 Word</button><button class="action" onclick="exportCurrent('md')">📝 MD</button><button class="action" onclick="exportCurrent('json')">🗂️ JSON</button><button class="action" onclick="exportCurrent('tavern')">酒馆导出</button><button class="action green" onclick="importCurrentClick()">📥 导入JSON</button><input id="importCurrent" class="hidden" type="file" accept=".json" onchange="importCurrent(event)"></div></div>`;
   $('appContent').innerHTML=main+refs+sections+roleSlots+out;
-  [0,1,2,3,4].forEach(renderRefItems); renderRefViews(); if(app==='ensemble')renderRoleSlots();
+      [0,1,2,3,4].forEach(renderRefItems); renderRefViews(); if(app==='ensemble')renderRoleSlots();
+      window.qingliGenerationOptions?.render(app);
 }
 
 function renderRoleSlots(){
@@ -15276,6 +15277,7 @@ console.log('清皊 V31：USER年龄段已改为成人年龄气质段，原USER�
       [0,1,2,3,4].forEach(i=>{try{renderRefItems(i)}catch(e){}});
       try{renderRefViews()}catch(e){}
       if(app==='ensemble')renderRoleSlots();
+      window.qingliGenerationOptions?.render(app);
     };
     window.renderGenerator=renderGenerator;
   }
@@ -20489,12 +20491,12 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   const notify=message=>{try{typeof toast==='function'?toast(message):alert(message)}catch(e){console.warn(message)}};
   const currentApp=()=>clean(window.state&&window.state.currentApp);
   const excluded=new Set(['beauty','htmlgen']);
-  const context=()=>{const fields=[...document.querySelectorAll('#appContent input,#appContent select,#appContent textarea')].filter(node=>node&&node.type!=='file'&&!/^tagCustom_|^refCustom_/.test(node.id||'')).map(node=>clean(node.value)).filter(Boolean).join('\n');let refs='';try{refs=typeof window.refsAutoText==='function'?clean(window.refsAutoText()):''}catch(error){}return [fields,refs&&'【已挂载与引用资料】\n'+refs].filter(Boolean).join('\n\n').slice(0,40000)};
+  const context=()=>{const fields=[...document.querySelectorAll('#appContent input,#appContent select,#appContent textarea')].filter(node=>node&&!node.disabled&&node.type!=='file'&&!node.closest('#generationOptions,.generationLayerDisabled')&&!/^tagCustom_|^refCustom_/.test(node.id||'')).map(node=>clean(node.value)).filter(Boolean).join('\n');let refs='';try{refs=typeof window.refsAutoText==='function'?clean(window.refsAutoText()):''}catch(error){}return [fields,refs&&'【已挂载与引用资料】\n'+refs].filter(Boolean).join('\n\n').slice(0,40000)};
   const sectionTitle=box=>text(box&&box.closest('details')&&box.closest('details').querySelector('summary')?.textContent)||text(box&&box.dataset&&box.dataset.tagGroup)||clean(box&&box.id);
   const range=box=>{const count=box.querySelectorAll('.tag').length;try{const r=typeof window.autoPickRange==='function'&&window.autoPickRange(box.id,count);if(Array.isArray(r))return [Math.max(1,Number(r[0])||1),Math.max(1,Number(r[1])||Math.min(3,count))]}catch(e){}return [Math.min(1,count),Math.min(3,count)]};
   const keywords=value=>(text(value).toLowerCase().match(/[\u4e00-\u9fff]{2,8}|[a-z]{3,}/g)||[]).filter(word=>word.length>1);
   const shortlist=(options,source,limit=96)=>{const keys=keywords(source);const scored=options.map((option,index)=>{const value=text(option).toLowerCase(),score=keys.reduce((sum,key)=>sum+(value.includes(key)||key.includes(value)?4:0),0);return {option,score,index}}).sort((a,b)=>b.score-a.score||a.index-b.index);return scored.slice(0,Math.min(limit,options.length)).map(item=>item.option)};
-  const sections=()=>[...document.querySelectorAll('#appContent .tags[id]')].map(box=>{const options=[...box.querySelectorAll('.tag')].map(node=>text(node.textContent)).filter(Boolean),custom=box.closest('details')?.querySelector('textarea[id^="tagCustom_"],input[id^="tagCustom_"]'),[min,max]=range(box);return {id:box.id,label:sectionTitle(box),options,min:Math.min(min,options.length),max:Math.min(Math.max(min,max),options.length),customId:custom&&custom.id||''}}).filter(item=>item.options.length&&item.min>0);
+  const sections=()=>[...document.querySelectorAll('#appContent .tags[id]')].filter(box=>!box.closest('.generationLayerDisabled')&&(!window.qingliGenerationOptions||window.qingliGenerationOptions.enabled(currentApp(),box.dataset.tagGroup||box.id))).map(box=>{const options=[...box.querySelectorAll('.tag')].map(node=>text(node.textContent)).filter(Boolean),custom=box.closest('details')?.querySelector('textarea[id^="tagCustom_"],input[id^="tagCustom_"]'),[min,max]=range(box);return {id:box.id,label:sectionTitle(box),options,min:Math.min(min,options.length),max:Math.min(Math.max(min,max),options.length),customId:custom&&custom.id||''}}).filter(item=>item.options.length&&item.min>0);
   const localPick=(section,source)=>shortlist(section.options,source,Math.max(section.min,section.max)).slice(0,section.max).slice(0,Math.max(section.min,Math.min(section.max,3)));
   const isLegacyAutoCustom=value=>/^围绕[“"].+[”"]补充：/.test(clean(value))||/^【AI分层补充】/.test(clean(value));
   const apply=(section,chosen,source,customText)=>{const valid=[...new Set((Array.isArray(chosen)?chosen:[]).map(clean).filter(value=>section.options.includes(value)))],picked=valid.length>=section.min?valid.slice(0,section.max):localPick(section,source),box=document.getElementById(section.id);if(box)[...box.querySelectorAll('.tag')].forEach(tag=>tag.classList.toggle('on',picked.includes(text(tag.textContent))));const custom=section.customId&&document.getElementById(section.customId),generated=clean(customText);if(custom&&(!clean(custom.value)||isLegacyAutoCustom(custom.value))){custom.value=generated&&generated.length>=12?'【AI分层补充】'+generated.replace(/^【AI分层补充】/,''):'';custom.dispatchEvent(new Event('input',{bubbles:true}));custom.dispatchEvent(new Event('change',{bubbles:true}))}};
@@ -20505,8 +20507,9 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   let matching=false;
   async function oneCallMatch(app){
     app=app||currentApp();if(excluded.has(app))return typeof base==='function'?base.apply(this,arguments):undefined;
+    try{window.qingliGenerationOptions?.sync(app);window.qingliGenerationOptions?.wordRange(app)}catch(error){notify(error.message);return}
     if(matching){notify('本轮标签正在匹配，请等待完成');return}
-    const list=sections();if(!list.length)throw new Error('没有识别到可匹配的标签分层。');
+    const list=sections();if(!list.length){notify('当前没有开启的标签分层，不调用 AI。');return}
     const settings=window.state&&window.state.settings||{},api=window.qingliV86&&window.qingliV86.robustCallApi;if(!settings.apiBase||!settings.apiKey||!settings.model||typeof api!=='function'){list.forEach(section=>apply(section,[],context(),''));notify('未配置可用 API，已用本地规则完成标签匹配与分层补充。');return;}
     const policy=window.qingliGeneratorRuntime?.policy(app)||{tagMin:7,tagMax:MAX_BATCHES},requestLimit=policy.tagMax;
     const button=[...document.querySelectorAll('#appContent button')].find(node=>/AI.*匹配|智能.*标签/.test(node.textContent||'')),old=button&&button.textContent,source=context(),batchCount=Math.min(requestLimit,Math.max(policy.tagMin,Math.ceil(list.length/16))),batches=Array.from({length:batchCount},()=>[]);list.forEach((section,index)=>batches[index%batchCount].push(section));for(let index=0;index<batches.length;index++)if(!batches[index].length)batches[index].push(list[index%list.length]);if(button){button.disabled=true;button.textContent='AI 匹配 0/'+batches.length}
@@ -21512,16 +21515,24 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   'use strict';
   const root=document.documentElement;
   let frame=0;
+  const originalActionHost=document.getElementById('genBar')?.parentElement;
+  function syncGeneratorLayout(){
+    const phone=document.querySelector('.phone'),screen=document.getElementById('appScreen'),bar=document.getElementById('genBar'),tab=document.querySelector('.tabBar');
+    if(!phone||!screen||!bar||!tab)return;
+    const app=window.state?.currentApp,active=screen.classList.contains('active')&&!!window.qingliGeneratorRuntime?.names?.[app];
+    phone.classList.toggle('qingliGeneratorScreen',active);
+    phone.classList.toggle('qingliGeneratorHasActions',active&&bar.children.length>0&&!['stylegen','greeting','regex'].includes(app));
+    if(active&&bar.parentElement!==phone)phone.insertBefore(bar,tab);
+    else if(!active&&originalActionHost&&bar.parentElement!==originalActionHost)originalActionHost.appendChild(bar);
+  }
   const measure=()=>{
-    frame=0;
+    frame=0;syncGeneratorLayout();
     const viewport=Math.max(1,Math.round((window.visualViewport&&window.visualViewport.height)||window.innerHeight||0));
     const tab=document.querySelector('.tabBar'),status=document.querySelector('.status');
     const tabHeight=Math.max(1,Math.round(tab&&tab.getBoundingClientRect().height||82));
     const assistant=document.querySelector('.phone.qingliAssistantFullscreen');
     const statusHeight=assistant?0:Math.max(0,Math.round(status&&status.getBoundingClientRect().height||0));
-    root.style.setProperty('--qingli-visual-vh',viewport+'px');
-    root.style.setProperty('--qingli-global-tab-height',tabHeight+'px');
-    root.style.setProperty('--qingli-status-height',statusHeight+'px');
+    for(const [key,value]of [['--qingli-visual-vh',viewport+'px'],['--qingli-global-tab-height',tabHeight+'px'],['--qingli-status-height',statusHeight+'px']])if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
   };
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure)};
   window.addEventListener('resize',schedule,{passive:true});
@@ -21547,18 +21558,20 @@ ${clip(data.refs||sourceRefsText(),2500)}`;
   measure();setTimeout(measure,120);window.qingliMeasureViewportShell=measure;
 })();
 </script>
-<script src="library-search.js?v=8.9.18"></script>
-<script src="tavern-export.js?v=8.9.18"></script>
-<script src="card-data.js?v=8.9.18"></script>
-<script src="project-state.js?v=8.9.18"></script>
-<script src="style-workspace.js?v=8.9.18"></script>
-<script src="text-response.js?v=8.9.18"></script>
-<script src="card-library.js?v=8.9.18"></script>
-<script src="generator-runtime.js?v=8.9.18"></script>
-<script src="regex-preview.js?v=8.9.18"></script>
-<script src="project-workbench.js?v=8.9.18"></script>
-<script src="tutorials.js?v=8.9.18"></script>
-<script src="assistant-guide.js?v=8.9.18"></script>
-<script src="../bridge.js?v=8.9.18"></script>
+<script src="library-search.js?v=8.9.19"></script>
+<script src="tavern-export.js?v=8.9.19"></script>
+<script src="card-data.js?v=8.9.19"></script>
+<script src="project-state.js?v=8.9.19"></script>
+<script src="style-workspace.js?v=8.9.19"></script>
+<script src="text-response.js?v=8.9.19"></script>
+<script src="card-library.js?v=8.9.19"></script>
+<script src="generator-options.js?v=8.9.19"></script>
+<script src="generator-runtime.js?v=8.9.19"></script>
+<script src="regex-preview.js?v=8.9.19"></script>
+<script src="project-workbench.js?v=8.9.19"></script>
+<script src="tutorials.js?v=8.9.19"></script>
+<script src="assistant-guide.js?v=8.9.19"></script>
+<script src="novel-extraction.js?v=8.9.19"></script>
+<script src="../bridge.js?v=8.9.19"></script>
 </body>
 </html>

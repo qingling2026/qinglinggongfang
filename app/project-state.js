@@ -8,6 +8,7 @@
     await originalWait?.();const stored=await transact('readonly',store=>store.get('current'));
     if(stored){if(!window.state.workshopProjects)window.state.workshopProjects=stored.projects;if(!window.state.generatorSessions)window.state.generatorSessions=stored.sessions}
     if(stored?.style)Object.assign(window.state,stored.style);
+    if(stored?.contentOptions&&!window.state.generatorContentOptions)window.state.generatorContentOptions=stored.contentOptions;
     hydrated=true;
   })();
   function enqueue(){
@@ -19,7 +20,7 @@
       await ready;
       while(dirty){
         dirty=false;
-        const snapshot={projects:structuredClone(window.state.workshopProjects||null),sessions:structuredClone(window.state.generatorSessions||null),style:structuredClone(Object.fromEntries((window.qingliStyleWorkspace?.keys||[]).filter(key=>key in window.state).map(key=>[key,window.state[key]]))),savedAt:new Date().toISOString()};
+        const snapshot={projects:structuredClone(window.state.workshopProjects||null),sessions:structuredClone(window.state.generatorSessions||null),contentOptions:structuredClone(window.state.generatorContentOptions||null),style:structuredClone(Object.fromEntries((window.qingliStyleWorkspace?.keys||[]).filter(key=>key in window.state).map(key=>[key,window.state[key]]))),savedAt:new Date().toISOString()};
         await transact('readwrite',store=>store.put(snapshot,'current'));
       }
       lastError=null;

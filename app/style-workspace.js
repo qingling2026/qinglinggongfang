@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const keys=['styleWorkspaceDraft','stylePersonaDrafts','styleSourceFullText','worldviewSourceFullText','styleWorkspaceOutput','extractedWorldview','extractedCharacterProfile','extractedPlotline','focusedExtractSessions','styleMultiExtract','batchCharacterSessions'];
+  const keys=['styleWorkspaceDraft','stylePersonaDrafts','styleSourceFullText','worldviewSourceFullText','styleWorkspaceOutput','extractedWorldview','extractedCharacterProfile','extractedPlotline','extractedPayoffs','novelExtractionJobs','focusedExtractSessions','styleMultiExtract','batchCharacterSessions'];
   const q=id=>document.getElementById(id),state=()=>window.state;
   let timer,lastPersona='',restoring=false;
   function capture(){

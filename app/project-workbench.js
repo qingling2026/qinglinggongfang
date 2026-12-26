@@ -116,6 +116,7 @@
   }
   async function openTask(id){
     if(busy||openingTask||runtime().busy)return;const p=collect(),task=p?.tasks.find(t=>t.id===id);if(!task)return;
+    clearTimeout(draftTimer);captureCurrentDraft();
     const data=store(),previous=data.handoff,drafts=data.taskDrafts||={};
     const saved=drafts[task.id];
     const draft=saved?.projectId===p.id&&saved.app===task.target?saved:null;
@@ -152,11 +153,12 @@
   }
   function captureDraft(app,visible=true){
     const state=window.state,root=q('appContent');
+    if(visible)window.qingliGenerationOptions?.sync(app);
     const fields=visible?window.getFormValues(root):{};
     return clone({app,fields,tags:visible?window.getSelectedTags():{},referenceIds:visible?currentRefs.map(item=>item?.id||''):[],refs:visible?currentRefs:[],
       output:visible?state.currentOutput:'',prompt:visible?state.currentPrompt:'',session:state.generatorSessions?.[app],openingSession:app==='regex'?state.generatorSessions?.['regex:opening']:undefined,
       special:store().drafts[app],htmlRefs:app==='htmlgen'?window.__htmlGenRefs:undefined,
-      state:Object.fromEntries(draftStateKeys(app).filter(key=>key in state).map(key=>[key,state[key]]))});
+      contentOptions:window.qingliGenerationOptions?.capture(app),state:Object.fromEntries(draftStateKeys(app).filter(key=>key in state).map(key=>[key,state[key]]))});
   }
   function captureCurrentDraft(){
     const data=store(),app=window.state.currentApp,h=data.handoff;
@@ -171,6 +173,7 @@
     if(!draft)return;
     const state=window.state;
     Object.assign(state,clone(draft.state||{}));
+    window.qingliGenerationOptions?.restore(app,draft.contentOptions);
     if(draft.special)store().drafts[app]=clone(draft.special);
     if(draft.htmlRefs)window.__htmlGenRefs=clone(draft.htmlRefs);
     if(draft.session)(state.generatorSessions||={})[app]=clone(draft.session);
@@ -188,6 +191,7 @@
   }
   function resetGenerator(app){
     const state=window.state;
+    window.qingliGenerationOptions?.reset(app);
     if(state.generatorSessions)delete state.generatorSessions[app];
     if(app==='regex'&&state.generatorSessions)delete state.generatorSessions['regex:opening'];
     state.currentPrompt='';state.currentOutput='';currentRefs=Array(5).fill(null);
@@ -198,7 +202,7 @@
   }
   function clearGenerator(){
     const app=window.state.currentApp,h=store().handoff;
-    if(runtime().busy||savingProjectResult||matchingSpecial)return notify('请等待当前生成、匹配或保存结束');
+    if(runtime().busy||window.qingliNovelExtraction?.busy||savingProjectResult||matchingSpecial)return notify('请等待当前生成、匹配或保存结束');
     if(!confirm('清空当前生成器表单、引用和未保存结果？'))return;
     openingTask=true;
     try{resetGenerator(app);if(h?.targetApp===app){delete h.savedId;delete h.savedBody;h.referenceIds=[]}window.openApp(app);document.querySelectorAll('#appContent .tag.on').forEach(el=>el.classList.remove('on'));if(app==='stylegen')window.qingliStyleWorkspace.capture();captureCurrentDraft();save()}finally{openingTask=false}
@@ -675,7 +679,7 @@
     for(const key of ['need','name','refs','greetingTags','layerNotes'])next[key]=clone(previous[key]);
     window.state.currentOutput=next.output||'';window.state.currentPrompt=window.state.generatorSessions?.[specialKey('regex')]?.prompt||'';
     const h=store().handoff;if(h?.targetApp==='regex'){const task=project(h.projectId)?.tasks.find(row=>row.id===h.taskId);if(task)task.regexMode=mode}
-    renderSpecial('regex');insertClear('regex');captureCurrentDraft();save();
+    renderSpecial('regex');insertClear('regex');window.qingliGenerationOptions?.render('regex');captureCurrentDraft();save();
   }
   async function fillRegexFormat(requestBudget){
     if(runtime().busy)return notify('请等待生成完成后修改格式');

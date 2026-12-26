@@ -8,7 +8,7 @@ const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
 if(!fs.statSync(path.join(root,'app/announcement.css')).isFile())throw Error('Missing announcement stylesheet');
 if(!fs.statSync(path.join(root,'app/regex-preview.js')).isFile())throw Error('Missing card preview module');
-for(const filename of ['compatibility.js','worldbook-import.js']){
+for(const filename of ['compatibility.js','worldbook-import.js','generator-options.js','novel-extraction.js']){
     const result=spawnSync(process.execPath,['--check',path.join(root,'app',filename)],{encoding:'utf8'});
     if(result.status!==0)throw Error(result.stderr||'Invalid startup module: '+filename);
 }

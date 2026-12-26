@@ -19,9 +19,13 @@
   }
   function save(){window.saveState()}
   const signature=value=>{let hash=2166136261;for(const c of value){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619)}return (hash>>>0).toString(36)+':'+value.length};
-  async function run(app,prompt,{onProgress=()=>{},onPartial=()=>{},signal,resume=false,sessionKey=app}={}){
+  async function run(app,prompt,{onProgress=()=>{},onPartial=()=>{},signal,resume=false,sessionKey=app,minCalls,extraction=false}={}){
     if(running)throw Error('已有内容生成任务正在执行');
-    const p=policy(app),key=signature(prompt);window.state.generatorSessions||={};
+    if(!extraction&&window.state.currentApp===app)window.qingliGenerationOptions?.sync(app);
+    if(!extraction)prompt=window.qingliGenerationOptions?.apply(app,prompt)||prompt;
+    const p=policy(app);if(minCalls!==undefined)p.genMin=Math.min(p.genMax,Math.max(1,Math.floor(Number(minCalls)||1)));
+    const range=extraction?{min:0,max:0}:window.qingliGenerationOptions?.wordRange(app)||{min:0,max:0};
+    const key=signature(prompt);window.state.generatorSessions||={};
     let session=window.state.generatorSessions[sessionKey];
     if(!resume||session?.key!==key)session={key,prompt,parts:[],complete:false,createdAt:new Date().toISOString()};
     // saveState migrates/clones the root state. Never retain that root across a
@@ -35,7 +39,7 @@
         if(signal?.aborted)throw new DOMException('已停止','AbortError');
         const previous=session.parts.join('');
         onProgress('正在生成第 '+(index+1)+'/'+p.genMax+' 次'+(resume?'（继续）':''));
-        const instruction=[prompt,'【完整性协议】本轮允许 '+p.genMin+' 至 '+p.genMax+' 次调用。当前为本轮第 '+(index+1)+' 次。不要受旧模板的单次字数上限约束；按需求完整展开。',
+        const instruction=[prompt,'【完整性协议】本轮允许 '+p.genMin+' 至 '+p.genMax+' 次调用。当前为本轮第 '+(index+1)+' 次。不要受旧模板的单次字数上限约束；按需求完整展开。'+(range.min?' 当前已收正文 '+previous.replace(/\s/g,'').length+' 字，总成稿至少 '+range.min+' 字。不足时只补必要的新内容。':''),
           '程序会直接拼接各次正文。前文未完成时，从中断处原样继续，勿重复前文、勿加续写标题。若仍需继续，在末尾单独写 [[QL_MORE]]；已完成则写 [[QL_DONE]]。标记不属于正文。',
           index+1<p.genMin?'至少还要后续调用，请按逻辑分工逐段输出，保留待补内容给下一次，不要重复改写全文。':'完成所有必要部分后停止，不要为了凑次数编造。',
           previous?'【已有正文，完整保留且不得复述】\n'+previous:''].filter(Boolean).join('\n\n');
@@ -73,19 +77,22 @@
           // must not erase it or turn a successful opening into an empty error.
           if(!done||!session.parts.join('').trim())throw Error('本次没有有效正文');
           if(slot>=0)session.parts.splice(slot,1);
-          session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more;lastFinish=finish;
+          session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more&&(!range.min||session.parts.join('').replace(/\s/g,'').length>=range.min);lastFinish=finish;
           publish();onPartial(session.parts.join(''));save();await window.qingliProjectStore.flush();
           if(session.complete)break;
           continue;
         }
         if(slot<0)session.parts.push(piece);else session.parts[slot]=piece;
         publish();
-        session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more&&(done||finish!=='length');lastFinish=finish;
+        session.updatedAt=new Date().toISOString();session.complete=index+1>=p.genMin&&!more&&(done||finish!=='length')&&(!range.min||session.parts.join('').replace(/\s/g,'').length>=range.min);lastFinish=finish;
         onPartial(session.parts.join(''));save();await window.qingliProjectStore.flush();
         if(session.complete)break;
       }
       session.calls=(session.calls||0)+count;session.finishReason=lastFinish;publish();save();await window.qingliProjectStore.flush();
-      return {text:session.parts.join(''),complete:session.complete,calls:count};
+      session.wordCount=session.parts.join('').replace(/\s/g,'').length;
+      session.lengthWarning=range.max&&session.wordCount>range.max?'结果超出字数上限，已保留完整正文，未强行截断。':range.min&&session.wordCount<range.min?'本轮调用次数已用完，正文未达到最少字数，可继续生成。':'';
+      publish();save();await window.qingliProjectStore.flush();
+      return {text:session.parts.join(''),complete:session.complete,calls:count,lengthWarning:session.lengthWarning};
     }catch(error){session.error=error.message;session.calls=(session.calls||0)+count;publish();save();throw error}
     finally{running=false}
   }
@@ -106,7 +113,7 @@
       if(window.state.currentApp===app)window.state.currentOutput=result.text;
       if(app==='stylegen')window.state.styleWorkspaceOutput=result.text;
       if(app==='htmlgen'&&window.state.currentApp===app){window.saveHtmlGenDraft?.();window.refreshHtmlGenPreview?.()}
-      save();if(window.state.currentApp===app)show(result.text);status(app,result.complete?'生成完成，调用 '+result.calls+' 次':'内容已保留，仍有未完成部分，可继续生成。');
+      save();if(window.state.currentApp===app)show(result.text);status(app,(result.complete?'生成完成，调用 '+result.calls+' 次':'内容已保留，仍有未完成部分，可继续生成。')+(result.lengthWarning?' '+result.lengthWarning:''));
       if(result.complete)await window.qingliProjects?.autoSave(app);
       if(window.state.currentApp===app&&app==='novel'&&window.state.settings.novelGraphs?.enabled&&window.state.settings.novelGraphs.autoUpdate)await window.qingliUpdateNovelGraphs?.(true);
       return result.text;
