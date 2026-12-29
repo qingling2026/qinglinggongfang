@@ -1,8 +1,6 @@
-(function(){
-  'use strict';
-  const version='8.9.23',start='【清皊工坊内置使用记忆】',end='【清皊工坊内置使用记忆结束】';
-  const guide=`${start}
-版本：清皊工坊 4.7（8.9.23）。用途：写故事、补人设、制作酒馆角色卡。这是皊咪的工坊操作知识，不是一次真实执行记录。
+/*! 清皊工坊原创软件。Copyright 清皊工坊作者。保留所有权利；第三方组件遵循其原有许可。 */
+(function(){"use strict";const version="8.9.24",start="【清皊工坊内置使用记忆】",end="【清皊工坊内置使用记忆结束】";const guide=`${start}
+版本：清皊工坊 4.81（8.9.24）。用途：写故事、补人设、制作酒馆角色卡。这是皊咪的工坊操作知识，不是一次真实执行记录。
 
 【如何帮助用户】
 先理解用户需要“用法说明”还是“实际执行”。询问怎么用时，用自然简洁的语言讲解，并可引导打开教程索引；只有用户明确要执行时才调用相应可用工具。根据任务选择工具，先检索准确目标，完整读取后再修改，保存并回读成功后才报告完成。没有工具回执不能声称已生成、已保存、已修改。生成结果保存资料库后优先发可打开、编辑的资料卡片，不把大段资料塞满聊天。不得把教程里举例的角色或项目当作用户当前资料。
@@ -43,6 +41,7 @@
 • 插图 / 生图：用已配置的生图接口生成图片，需真实成功后再发送结果；图片可查看大图、下载，文字回复单独成气泡。
 
 【小说提取的四个功能区】
+另有“小说总剧情提炼”：上传 TXT、MD 或 DOCX 后可选择起止章节，把人物、剧情线、爽点、大纲、文风、世界观整理成数据库记录，保留事实的章节来源。支持暂停、截断续接、逐条编辑和同一档案更新保存，导出为含多个条目的酒馆世界书 JSON。没有章节标题时按原文分段。未读范围不算已完成；用户应核对关键事实，不承诺模型绝不遗漏。
 支持上传 TXT、MD、DOCX 或粘贴小说原文。第一区块原文可共用；世界观也可另选原文，供世界观、人设、剧情线使用。
 1. 文风提取：分析语气、句式、节奏、对白、心理和场景描写，形成可供后续写作引用的文风规则；可设使用场景、强度、分析维度、补充要求与避雷。
 2. 世界观提取：整理原文时代背景、规则、组织、地点、能力、禁忌及概念。
@@ -59,6 +58,7 @@
 默认皊咪与自定义人格均可使用内嵌工具；工具的真实可用列表以运行时提供为准。从资料库角色或 USER 分类可导入为新助理，可改头像、人设、挂载世界书与 Skills。世界书在回复前读取并遵循。Skills 可上传、查看、删除，也可让助手生成保存。每个人格有长期记忆与近期记忆总结，近期总结可选择最近多少条。一个助手可有多段独立聊天，支持新建、切换、命名及清空当前聊天。个人设置与聊天不能因软件更新被重置。已成功的图片/文件结果应持久保存，不把完成状态改回处理中。
 
 【外观、预设库、设置中心】
+设置按版本更新、文本 API、酒馆预设、调用次数、全局世界书、生图设置、偏好、备份固定排序，均可折叠。模型列表可以按名称搜索。本地 OpenAI 兼容接口支持空 Key；Ollama 通常为 http://127.0.0.1:11434/v1，LM Studio 通常为 http://127.0.0.1:1234/v1。浏览器来源限制导致无法连接时，可在模型电脑运行随包 tools/local-model-bridge.mjs 并填写本机连接地址和连接码。GGUF 文件本身不是接口，须先启动兼容模型服务；手机的 127.0.0.1 不指电脑。不得在未测试用户服务前伪称其已连通。
 外观 APP 可更换每个应用图标图片、背景卡片、壁纸及整体 UI 配色；支持命名的自定义 CSS 主题与案例 CSS，可编辑、启停、删除。预设库保存并复用生成器主要信息与文案预设。设置中心配置自定义文本 API、Key、模型、生图接口、世界书与偏好，并逐生成器设置 AI 匹配标签、内容生成的最少与最多调用次数；没有旧式单次字数硬上限。匹配标签按批处理，当前预算内完成，不按每个分层重复请求一百多次；生成采用流式响应，断流保留正文并在设置次数内继续，主动停止不重试。模型速度与完整性取决于实际接口，不保证固定耗时。
 
 【酒馆插件版本】
@@ -72,16 +72,4 @@ APK 进入后检查官方更新，由用户选择下载与安装；设置中心�
 酒馆插件：https://github.com/qingling2026/qinglinggongfang
 网页版新网址：https://gongfang.yunzhidot.com/
 旧网址 https://juesegf.netlify.app/ 停止更新，后续使用新网址；旧站保留供备份和迁移资料使用。
-${end}`;
-  function install(){
-    const data=window.state.assistantData||={activeId:'default',custom:[],messages:{}};
-    const persona=data.defaultPersona||={};if(persona.workshopGuideVersion===version)return;
-    const old=String(persona.memory||''),begin=old.indexOf(start),finish=begin<0?-1:old.indexOf(end,begin);
-    const personal=begin>=0&&finish>=0?old.slice(0,begin)+old.slice(finish+end.length):old;
-    persona.memory=[personal.trim(),guide].filter(Boolean).join('\n\n');persona.workshopGuideVersion=version;window.saveState();
-  }
-  const originalWait=window.qingliWaitForState;
-  const ready=Promise.resolve().then(()=>originalWait?.()).then(install);
-  window.qingliWaitForState=async()=>{await ready;return window.state};
-  window.qingliWorkshopGuide={version,text:guide,ready};
-})();
+${end}`;function install(){const data=window.state.assistantData||={activeId:"default",custom:[],messages:{}};const persona=data.defaultPersona||={};if(persona.workshopGuideVersion===version)return;const old=String(persona.memory||""),begin=old.indexOf(start),finish=begin<0?-1:old.indexOf(end,begin);const personal=begin>=0&&finish>=0?old.slice(0,begin)+old.slice(finish+end.length):old;persona.memory=[personal.trim(),guide].filter(Boolean).join("\n\n");persona.workshopGuideVersion=version;window.saveState()}const originalWait=window.qingliWaitForState;const ready=Promise.resolve().then(()=>originalWait?.()).then(install);window.qingliWaitForState=async()=>{await ready;return window.state};window.qingliWorkshopGuide={version,text:guide,ready}})();
