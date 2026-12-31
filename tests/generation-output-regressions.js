@@ -29,7 +29,9 @@
       if(prompt.includes('【每层候选标签】\n')){matched++;if(options.requestBudget)options.requestBudget.used++;const candidates=JSON.parse(prompt.split('【每层候选标签】\n')[1]),tags={},customs={};for(const [id,row]of Object.entries(candidates)){tags[id]=row.options.slice(0,row.min);customs[id]='Lena 在山间书店负责修复旧书，雨天检查湿度并记录待修书籍，与同事核对每本书的借阅归还情况。'}return JSON.stringify({tags,customs})}
       calls++;const piece=calls===1?first:second;options.onPartial?.(piece);options.onResponse?.({finishReason:calls===1?'length':'stop'});return piece+(calls===1?'':'[[QL_DONE]]');
     };
+    const oldBeginAssistantRun=qingliProjects.beginAssistantRun;qingliProjects.beginAssistantRun=app=>{oldBeginAssistantRun(app);state.generatorContentOptions.character.minWords='0';state.generatorContentOptions.character.maxWords='10000';q('generationMinWords').value='0';q('generationMaxWords').value='10000';};
     const value=await qingliV87.runGeneratorFromAssistant('character','用角色生成器完整补全 Lena 的人设与关系，不要摘要',()=>qingliV92AssistantChatStudio.render());
+    qingliProjects.beginAssistantRun=oldBeginAssistantRun;
     const receipt=qingliV87.getLastGeneratorRun(),saved=state.library.filter(item=>receipt.libraryIds.includes(item.id));
     check(calls===2&&matched>0&&receipt.ok,'assistant did not use matching and configured generation rounds');
     check(value===first+second&&receipt.resultLength===(first+second).length,'assistant result read a stale or brief output');

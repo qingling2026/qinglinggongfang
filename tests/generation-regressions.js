@@ -54,6 +54,7 @@
     results.push('special matchers honor 20-call minimum and 12-call failure ceiling');
 
     const worldTask=addTask('world');await P.openTask(worldTask.id);
+    state.generatorContentOptions.world??={};state.generatorContentOptions.world.minWords='0';state.generatorContentOptions.world.maxWords='10000';
     qingliV86.robustCallApi=async()=> '世界规则：书店每晚关门。 [[QL_MORE]]';
     await R.generate('world');check(state.generatorSessions.world.complete===false,'partial state not retained');
     await P.saveBack();await wait(100);

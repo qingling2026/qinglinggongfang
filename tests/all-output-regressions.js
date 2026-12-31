@@ -4,7 +4,7 @@
   try{
     const files=[];window.blobDownload=(name,content)=>files.push({name,content});
     for(const app of Object.keys(R.names)){
-      openApp(app);R.setPolicy(app,'genMin',2);R.setPolicy(app,'genMax',2);
+      openApp(app);R.setPolicy(app,'genMin',2);R.setPolicy(app,'genMax',2);state.generatorContentOptions[app]??={};state.generatorContentOptions[app].minWords='0';state.generatorContentOptions[app].maxWords='10000';if(q('generationMinWords'))q('generationMinWords').value='0';if(q('generationMaxWords'))q('generationMaxWords').value='10000';
       const tail='第二段最终保留验证-'+app;
       let first='资料名称：'+R.names[app]+'完整性验证\n一、首段\n角色在山间书店登记归还图书。\n',second='\n二、后段\n'+tail;
       if(['htmlgen','beauty'].includes(app)){first='<!doctype html><html><head><title>两次生成</title></head><body><main>首段';second='<p>'+tail+'</p></main></body></html>'}

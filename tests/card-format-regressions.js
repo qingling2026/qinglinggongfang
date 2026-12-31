@@ -45,9 +45,11 @@
     const p=P.makeProject('案例结构与格式回归');
     const item={id:crypto.randomUUID(),type:'greeting',title:'书店原始开场',fullContent:JSON.stringify({schema:'qingli.greetings/v1',first_mes:source,alternate_greetings:[alternative]}),createdAt:new Date().toISOString()};state.library.push(item);p.materialIds.push(item.id);
     openApp('regex');P.switchRegexMode('opening');q('pwGenNeed').value='保留原文与内嵌公告面板，生成两层开场菜单，能切换到备用开场';q('pwRef0').value=item.id;
-    state.settings.generatorCalls={...state.settings.generatorCalls,regex:{genMin:1,genMax:1}};
+    state.settings.generatorCalls={...state.settings.generatorCalls,regex:{genMin:1,genMax:1}};state.generatorContentOptions.regex??={};state.generatorContentOptions.regex.minWords='0';state.generatorContentOptions.regex.maxWords='10000';if(q('generationMinWords'))q('generationMinWords').value='0';if(q('generationMaxWords'))q('generationMaxWords').value='10000';
     qingliV86.robustCallApi=async prompt=>{check(prompt.includes('data-ql-greeting')&&prompt.includes('alternate_greetings')&&prompt.includes('不要转义原文 HTML'),'missing real Tavern structure contract');check(prompt.includes('用户具体要求：路线第二层'),'generation dropped per-layer note');return contaminated+' [[QL_DONE]]'};
+    const originalWordRange=window.qingliGenerationOptions.wordRange,originalApply=window.qingliGenerationOptions.apply;window.qingliGenerationOptions.wordRange=()=>({min:0,max:10000});window.qingliGenerationOptions.apply=(_,prompt)=>prompt;
     await P.generateSpecial('regex');
+    window.qingliGenerationOptions.wordRange=originalWordRange;window.qingliGenerationOptions.apply=originalApply;
     const raw=q('pwGenOutput').value;let bundle;try{bundle=JSON.parse(raw)}catch{throw Error('opening compilation failed: '+q('pwGenStatus').textContent)}
     check(bundle.opening_menu&&bundle.opening_greetings.length===2,'source openings not retained separately');
     check(bundle.opening_greetings[0].text===source,'source original changed during display formatting');
